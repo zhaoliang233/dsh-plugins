@@ -119,7 +119,7 @@ export function normalizeSettings(value) {
 /**
  * 参与渲染的分段：启用且文本非空，按它们在设置里的先后顺序。
  *
- * 顺序即数组顺序——界面不再提供排序，order 字段已随排序功能一并移除。
+ * 顺序即数组顺序：设置页的拖拽/按键排序改的就是这个数组，独立的 order 字段早已移除。
  * @param {unknown} value 规范化前的设置值
  * @returns {ReadonlyArray<ReturnType<typeof normalizeSegment>>}
  */

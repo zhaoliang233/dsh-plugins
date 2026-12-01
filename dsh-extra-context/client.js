@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
       }
       return () => null
     }
-    // 规则行里两个图标必须来自**同一尺寸档**：曾用 IconCloseOutline16（16 档、描边）配
+    // 规则行里三个图标必须来自**同一尺寸档**：曾用 IconCloseOutline16（16 档、描边）配
     // IconTriangleRightFill14（14 档、实心），实测删除图标 12x12、箭头 5x8，
     // 视觉上一个明显大一圈。0.1.7 起官方把档位写进名字（`…FillMedium` 与 `…FillRegular`
     // 路径完全相同、只有笔重不同），所以这一行统一取 `…FillMedium`，
@@ -46,7 +46,20 @@ window.__ModuleLoader__.load({
       'IconContextInjectionOutlineRegular',
       'IconContextInjectionOutline16'
     )
+    // 拖拽手柄与上面同一行，同样取 Medium 档；旧数字档位名只作候选兜底。
+    const IconDragHandleOutline16 = iconOf(
+      'IconDragHandleOutlineMedium',
+      'IconDragHandleOutlineRegular',
+      'IconDragHandleOutline16'
+    )
     const { Switch } = primitives
+    /**
+     * 行拖拽预览（壳层原语，0.2.3 起）：给浏览器一张整行快照，否则原生拖影只是
+     * 手柄按钮那一小块。取不到时退化为空实现——拖拽本身照常工作，预览只是装饰。
+     */
+    const useRowDragPreview = typeof primitives?.useRowDragPreview === 'function'
+      ? primitives.useRowDragPreview
+      : () => ({ start() {}, clear() { return false } })
 
     /**
      * 设置条目控制器（`configForms.get(SETTINGS_ENTRY)`）。apply() 创建它，
@@ -241,10 +254,21 @@ window.__ModuleLoader__.load({
 .dec-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dec-list{border:1px solid var(--dsw-alias-border-l2);border-radius:10px;overflow:hidden}
 .dec-item+.dec-item{border-top:1px solid var(--dsw-alias-border-l2)}
-.dec-item{display:flex;flex-direction:column}
+.dec-item{position:relative;display:flex;flex-direction:column}
 .dec-item-row{display:flex;align-items:center;gap:8px;padding:0 10px;min-height:44px}
 .dec-item-open .dec-item-row{background:var(--dsw-alias-bg-layer-2)}
 .dec-item-off .dec-item-preview{opacity:.5}
+/* 拖拽排序：手柄在行首；拖动中整行变淡，落点用 2px 品牌色横线标出。
+   手柄 cursor 用 grab/grabbing（不是 pointer）：它表示"可拖"，不是"可点击"。 */
+.dec-drag-handle{cursor:grab}
+.dec-drag-handle:active{cursor:grabbing}
+.dec-drag-handle[draggable="false"]{cursor:default;opacity:.35}
+.dec-drag-preview{background:var(--dsw-alias-bg-layer-1)}
+.dec-item-dragging{opacity:.45}
+.dec-drop-before::before,.dec-drop-after::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--dsw-alias-brand-primary);pointer-events:none;z-index:1}
+.dec-drop-before::before{top:0}
+.dec-drop-after::after{bottom:0}
+.dec-order-hint{margin-top:8px}
 /* 开关外观完全归官方 Switch 组件（36x20、aria-checked 驱动配色、圆形拇指），
    插件样式只负责定位：每行开关占行首，总开关贴动作行右侧。
    不要在这里给开关写尺寸或颜色——那正是"自绘控件与壳层不一致"的老路。 */
@@ -562,17 +586,81 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * 落点在目标行的上半还是下半：决定插到它前面还是后面。
+     * 量不到几何信息（测试里的轻量事件对象）时按"后面"处理，不影响拖拽本身。
+     * @returns {'before'|'after'}
+     */
+    function rowHalf(event) {
+      const target = event !== null && typeof event === 'object' ? event.currentTarget : null
+      if (target === null || target === undefined || typeof target.getBoundingClientRect !== 'function') return 'after'
+      const rect = target.getBoundingClientRect()
+      const top = Number(rect === null || rect === undefined ? NaN : rect.top)
+      const height = Number(rect === null || rect === undefined ? NaN : rect.height)
+      if (!Number.isFinite(top) || !Number.isFinite(height) || height <= 0) return 'after'
+      return Number(event.clientY) < top + height / 2 ? 'before' : 'after'
+    }
+
+    /**
      * 一条上下文。
      *
-     * 折叠态只占一行：行首是启停开关，随后是序号与"正文摘要"——后者直接回答
+     * 折叠态只占一行：行首是拖拽手柄与启停开关，随后是序号与"正文摘要"——后者直接回答
      * "到底加载了哪些上下文"。点这一行展开编辑。
+     *
+     * 排序有三个入口，都落在同一次"立即提交"上：手柄拖拽（桌面）、手柄上的 ↑/↓ 键
+     * （键盘）、展开后的「上移/下移」（触屏：HTML5 拖拽在移动端不触发）。
      */
     function SegmentCard(props) {
       // 注意：输入控件（正文 / 每行的启停开关）刻意不绑 busy。
-      // 自动写入会把 busy 置真，而给已聚焦元素加 disabled 会让浏览器强制失焦，
+      // 写入会把 busy 置真，而给已聚焦元素加 disabled 会让浏览器强制失焦，
       // 表现为"打字一停顿就无法继续输入"。
-      const { segment, index, expanded, onToggleExpand, onChange, onToggle, onRemove, onCommit } = props
+      const {
+        segment, index, expanded, isFirst, isLast,
+        onToggleExpand, onChange, onToggle, onRemove, onCommit,
+        canDrag, dragging, dropHalf, dropEnabled,
+        onDragStart, onDragOver, onDragLeave, onDrop, onDragEnd, onMoveBy
+      } = props
+      const preview = useRowDragPreview('dec-drag-preview')
       const row = [
+        // 拖拽手柄：draggable 只在可写时打开，按钮本身不禁用（键盘仍要能聚焦）。
+        React.createElement('button', {
+          key: 'handle',
+          type: 'button',
+          className: 'dec-icon-btn dec-drag-handle',
+          title: '拖动调整顺序，或聚焦后按 ↑ / ↓ 键移动',
+          'aria-label': `调整第 ${String(index + 1)} 条的位置`,
+          'aria-keyshortcuts': 'ArrowUp ArrowDown',
+          'aria-description': '拖动调整顺序，或按上下方向键移动',
+          draggable: canDrag === true,
+          onDragStart: (event) => {
+            if (typeof event?.dataTransfer === 'object' && event.dataTransfer !== null) {
+              event.dataTransfer.effectAllowed = 'move'
+              try {
+                event.dataTransfer.setData('text/plain', segment.id)
+              } catch {
+                // 个别浏览器拒绝写自定义拖拽数据：内部状态不依赖它
+              }
+            }
+            if (canDrag !== true) return
+            onDragStart()
+            // 拖影用整行快照（壳层原语）；拿不到 DOM 时静默跳过，拖拽本身不受影响。
+            try {
+              const rowElement = typeof event?.currentTarget?.closest === 'function'
+                ? event.currentTarget.closest('[data-row-key]')
+                : null
+              preview.start(event, rowElement === null ? event.currentTarget : rowElement)
+            } catch {
+              // 预览只是装饰，失败不阻止拖拽
+            }
+          },
+          onDragEnd: () => { onDragEnd() },
+          onKeyDown: (event) => {
+            if (event?.key !== 'ArrowUp' && event?.key !== 'ArrowDown') return
+            if (typeof event.preventDefault === 'function') event.preventDefault()
+            if (typeof event.stopPropagation === 'function') event.stopPropagation()
+            if (canDrag !== true) return
+            onMoveBy(event.key === 'ArrowUp' ? -1 : 1)
+          }
+        }, React.createElement(IconDragHandleOutline16, { className: 'dec-icon-svg' })),
         // 官方 Switch（不是自绘开关，也不再是原生 checkbox）。
         // 与正文输入一样**不绑 busy**：写入期间给聚焦控件加 disabled 会让浏览器强制失焦。
         React.createElement(Switch, {
@@ -611,7 +699,15 @@ window.__ModuleLoader__.load({
         }, React.createElement(IconTriangleRightFill14, { className: expanded ? 'dec-caret dec-caret-open' : 'dec-caret' }))
       ]
 
-      const className = ['dec-item', expanded ? 'dec-item-open' : '', segment.enabled ? '' : 'dec-item-off'].filter(Boolean).join(' ')
+      const className = [
+        'dec-item',
+        expanded ? 'dec-item-open' : '',
+        segment.enabled ? '' : 'dec-item-off',
+        dragging === true ? 'dec-item-dragging' : '',
+        dropHalf === 'before' ? 'dec-drop-before' : '',
+        dropHalf === 'after' ? 'dec-drop-after' : ''
+      ].filter(Boolean).join(' ')
+
       const children = [React.createElement('div', { className: 'dec-item-row', key: 'row' }, row)]
 
       if (expanded) {
@@ -629,6 +725,21 @@ window.__ModuleLoader__.load({
             onChange: (event) => onChange({ text: event.target.value })
           }),
           React.createElement('div', { className: 'dec-actions', key: 'meta' }, [
+            // 触屏没有 HTML5 拖拽，用两个按钮兜底；边缘位置禁用。
+            React.createElement('button', {
+              key: 'up',
+              type: 'button',
+              className: 'dec-btn',
+              disabled: canDrag !== true || isFirst === true,
+              onClick: () => onMoveBy(-1)
+            }, '上移'),
+            React.createElement('button', {
+              key: 'down',
+              type: 'button',
+              className: 'dec-btn',
+              disabled: canDrag !== true || isLast === true,
+              onClick: () => onMoveBy(1)
+            }, '下移'),
             // 计数单位与预览区保持一致：都用「字符」（用户实测反馈：一处写「N 字」、
             // 一处写「约 N 个字符」，同一个数字两种叫法）。
             // 这条是**精确**字素计数，不加"约"；"约"留给预览里的 token 估算。
@@ -637,7 +748,29 @@ window.__ModuleLoader__.load({
         ]))
       }
 
-      return React.createElement('div', { className }, children)
+      return React.createElement('div', {
+        className,
+        'data-row-key': segment.id,
+        onDragOver: (event) => {
+          if (dropEnabled !== true) return
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          if (event.dataTransfer !== null && typeof event.dataTransfer === 'object') event.dataTransfer.dropEffect = 'move'
+          onDragOver(rowHalf(event))
+        },
+        onDragLeave: (event) => {
+          if (dropEnabled !== true) return
+          const current = event?.currentTarget
+          const related = event?.relatedTarget
+          const NodeCtor = typeof Node === 'function' ? Node : null
+          if (NodeCtor !== null && related instanceof NodeCtor && current !== null && current !== undefined && typeof current.contains === 'function' && current.contains(related)) return
+          onDragLeave()
+        },
+        onDrop: (event) => {
+          if (dropEnabled !== true) return
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          onDrop(rowHalf(event))
+        }
+      }, children)
     }
 
     /**
@@ -687,6 +820,8 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
       const [expandedId, setExpandedId] = React.useState(null)
+      /** 拖拽中的行与落点：只影响界面，落盘发生在落点上（见 renderSectionView 的 dropOn）。 */
+      const [drag, setDrag] = React.useState(null)
       const pendingRef = React.useRef(null)
       const flushRef = React.useRef(null)
       /** 上一次没写成功的补丁：只用于"重试"，成功即清空。 */
@@ -830,6 +965,22 @@ window.__ModuleLoader__.load({
       const canWrite = report === null || report.writable !== false
 
       /**
+       * 把第 from 条挪到第 to 位：顺序就是数组顺序，也就是提示词里的先后顺序。
+       *
+       * 拖放、手柄方向键、展开后的上移/下移都走这里。它是明确的一次动作
+       * （没有"边打边看"的过程），所以立即提交——与启停开关、增删同一原则。
+       */
+      const moveSegment = (from, to) => {
+        const base = draft !== null ? draft : normalizeSettings(report)
+        const segments = Array.isArray(base.segments) ? base.segments.slice() : []
+        if (from === to || from < 0 || to < 0 || from >= segments.length || to >= segments.length) return
+        const moved = segments.splice(from, 1)[0]
+        segments.splice(to, 0, moved)
+        editLocal({ ...base, segments }, { segments })
+        commitPending()
+      }
+
+      /**
        * 预览的唯一数据源。
        *
        * 只要本地有未提交的改动（draft 非 null）就用本地内容立即重算，
@@ -856,7 +1007,8 @@ window.__ModuleLoader__.load({
         local,
         isReady: report !== null,
         canWrite,
-        expandedId
+        expandedId,
+        drag
       }
       /**
        * 重试上一次没写成功的补丁。
@@ -883,7 +1035,9 @@ window.__ModuleLoader__.load({
         commitPending,
         retryFailedWrite,
         setError,
-        setExpandedId
+        setExpandedId,
+        setDrag,
+        moveSegment
       }
       return renderSectionView({ actions, state, helpers: { createSegmentId } })
     }
@@ -904,12 +1058,15 @@ window.__ModuleLoader__.load({
      */
     function renderSectionView(input) {
       const { actions, state, helpers } = input
-      const { preview, busy, error, local, isReady, canWrite, expandedId } = state
-      const { flush, editLocal, commitPending, retryFailedWrite, setError, setExpandedId } = actions
+      const { preview, busy, error, local, isReady, canWrite, expandedId, drag } = state
+      const { flush, editLocal, commitPending, retryFailedWrite, setError, setExpandedId, setDrag, moveSegment } = actions
 
       const writable = canWrite !== false
-      // 列表按数组顺序展示：顺序不影响任何行为，故不提供排序操作。
+      // 列表顺序就是提示词顺序（宿主按数组顺序拼接）。拖动、手柄按键与展开后的
+      // 上移/下移都改数组顺序，并立即提交。
       const segments = local.segments.slice()
+      const canDrag = writable
+      const draggingId = drag === null ? null : drag.id
 
       /**
        * 改一条上下文：立刻反映到界面，写设置留到失焦。
@@ -949,6 +1106,52 @@ window.__ModuleLoader__.load({
         setExpandedId(id)
         editLocal({ ...local, segments: next }, { segments: next })
         commitPending()
+      }
+
+      /** 拖拽开始：记下被拖的是哪一条；落点信息随后由 dragover 补上。 */
+      function beginDrag(id) {
+        setDrag({ id, targetId: null, half: null })
+      }
+
+      /** 悬停：只在目标或半区变化时更新状态，避免每帧都重渲染。 */
+      function hoverDrag(id, half) {
+        setDrag((current) => {
+          if (current === null) return current
+          if (current.targetId === id && current.half === half) return current
+          return { ...current, targetId: id, half }
+        })
+      }
+
+      function leaveDrag(id) {
+        setDrag((current) => (current === null || current.targetId !== id ? current : { ...current, targetId: null, half: null }))
+      }
+
+      function finishDrag() {
+        setDrag(null)
+      }
+
+      /**
+       * 落点换算成数组下标：插到自己后面时下标要回退一位
+       * （先删后插，删除让插入点左移）。
+       */
+      function dropOn(id, half) {
+        if (drag === null) return
+        const from = segments.findIndex((segment) => segment.id === drag.id)
+        const targetIndex = segments.findIndex((segment) => segment.id === id)
+        setDrag(null)
+        if (from < 0 || targetIndex < 0) return
+        const insertion = targetIndex + (half === 'after' ? 1 : 0)
+        const to = insertion > from ? insertion - 1 : insertion
+        moveSegment(from, to)
+      }
+
+      /** 方向键/按钮移动一位：越界不写设置。 */
+      function moveBy(id, offset) {
+        const index = segments.findIndex((segment) => segment.id === id)
+        if (index < 0) return
+        const to = index + offset
+        if (to < 0 || to >= segments.length) return
+        moveSegment(index, to)
       }
 
       const children = []
@@ -995,16 +1198,34 @@ window.__ModuleLoader__.load({
               key: segment.id,
               segment,
               index,
+              isFirst: index === 0,
+              isLast: index === segments.length - 1,
               expanded: expandedId === segment.id,
+              canDrag,
+              dragging: draggingId === segment.id,
+              dropHalf: draggingId !== null && drag.targetId === segment.id && draggingId !== segment.id ? drag.half : null,
+              dropEnabled: canDrag && draggingId !== null && draggingId !== segment.id,
               onToggleExpand: () => setExpandedId(expandedId === segment.id ? null : segment.id),
               onChange: (patch) => patchSegment(index, patch),
               onToggle: (enabled) => toggleSegment(index, enabled),
               onRemove: () => removeSegment(index),
-              onCommit: commitPending
+              onCommit: commitPending,
+              onDragStart: () => beginDrag(segment.id),
+              onDragOver: (half) => hoverDrag(segment.id, half),
+              onDragLeave: () => leaveDrag(segment.id),
+              onDrop: (half) => dropOn(segment.id, half),
+              onDragEnd: finishDrag,
+              onMoveBy: (offset) => moveBy(segment.id, offset)
             })
           ))
 
-      children.push(React.createElement('div', { key: 'rules' }, [listBody]))
+      // 顺序提示只在多条时出现：一条时排序没有意义，别添一行废话。
+      children.push(React.createElement('div', { key: 'rules' }, [
+        listBody,
+        segments.length >= 2
+          ? React.createElement('p', { className: 'dec-desc dec-order-hint', key: 'order-hint' }, '拖动每行左侧的手柄调整顺序；越靠前的内容越先写入对话。')
+          : null
+      ].filter((node) => node !== null)))
 
       // 写入失败时才出现提示与重试（成功不提示）
       if (error !== '') {

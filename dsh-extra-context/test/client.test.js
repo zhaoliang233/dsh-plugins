@@ -208,17 +208,21 @@ function primitivesFor(naming) {
   const triangleRightFill = iconStub()
   // 设置页导航专用的 16 档图标：壳层那一列的图标都是 16 档
   const contextInjection = iconStub()
+  // 拖拽手柄与关闭/展开同处规则行，也按同一档位提供
+  const dragHandle = iconStub()
   return {
     ...(naming === 'legacy'
       ? {
           IconCloseFill14: closeFill,
           IconTriangleRightFill14: triangleRightFill,
-          IconContextInjectionOutline16: contextInjection
+          IconContextInjectionOutline16: contextInjection,
+          IconDragHandleOutline16: dragHandle
         }
       : {
           IconCloseFillMedium: closeFill,
           IconTriangleRightFillMedium: triangleRightFill,
-          IconContextInjectionOutlineMedium: contextInjection
+          IconContextInjectionOutlineMedium: contextInjection,
+          IconDragHandleOutlineMedium: dragHandle
         }),
     ICON_SYMBOLS: {
       'dsw-icon-context-injection-outline-medium': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0"/></svg>'
@@ -1519,8 +1523,8 @@ test('回归护栏：两个图标按钮必须内容同型且几何一致（否�
     .map((match) => ({ local: match[1], candidates: [...match[2].matchAll(/'([^']+)'/gu)].map((item) => item[1]) }))
   assert.deepEqual(
     resolutions.map((entry) => entry.local).sort(),
-    ['IconCloseFill14', 'IconContextInjectionOutline16', 'IconTriangleRightFill14'],
-    '上下文行两个图标 + 导航图标：必须都走能力解析，且保留原有局部名（组件与断言都不用改）'
+    ['IconCloseFill14', 'IconContextInjectionOutline16', 'IconDragHandleOutline16', 'IconTriangleRightFill14'],
+    '上下文行三个图标 + 导航图标：必须都走能力解析，且保留原有局部名（组件与断言都不用改）'
   )
   for (const entry of resolutions) {
     assert.equal(entry.candidates[0].endsWith('Medium'), true, `${entry.local} 必须优先用当前档位词命名`)
@@ -1529,16 +1533,19 @@ test('回归护栏：两个图标按钮必须内容同型且几何一致（否�
   // 关键：**同一行里**的两个图标必须来自同一尺寸档。
   // 跨档搭配过一次（IconCloseOutline16 + IconTriangleRightFill14），实测 12x12 vs 5x8，明显一大一小。
   const rowIcons = resolutions.filter((entry) => entry.local !== 'IconContextInjectionOutline16')
-  assert.equal(rowIcons.length, 2, '上下文行必须解析关闭与展开两个图标')
+  assert.equal(rowIcons.length, 3, '上下文行必须解析拖拽手柄、关闭与展开三个图标')
   const tier = (name) => ['Medium', 'Regular', '20', '16', '14'].find((suffix) => name.endsWith(suffix))
   assert.notEqual(tier(rowIcons[0].candidates[0]), undefined)
-  assert.equal(tier(rowIcons[0].candidates[0]), tier(rowIcons[1].candidates[0]), '同一行的两个图标必须同尺寸档')
+  for (const entry of rowIcons) {
+    assert.equal(tier(entry.candidates[0]), tier(rowIcons[0].candidates[0]), '同一行的图标必须来自同一尺寸档')
+  }
   // 其余图标只允许设置页导航那一个：导航整列都是 16 档，与上下文行不同行、不受上面的同档约束。
   // 这条同时守着"别顺手再加第三个图标"——新增图标前必须先确定它属于哪一档、跟谁同行。
   assert.equal(source.includes('IconContextInjectionOutlineMedium'), true, '导航图标必须给出 0.1.7 的档位词命名')
   assert.equal(/const \{ Switch \} = primitives/u.test(source), true, '开关必须来自官方 primitives，不得自绘')
   assert.equal(source.includes('IconTriangleRightFillMedium'), true, '展开三角必须给出 0.1.7 的档位词命名')
   assert.equal(source.includes('IconCloseFillMedium'), true, '关闭图标必须给出 0.1.7 的档位词命名')
+  assert.equal(source.includes('IconDragHandleOutlineMedium'), true, '拖拽手柄必须给出 0.1.7 的档位词命名')
 
   // 两套命名法各真实挂载一遍：解析失败时会退化成空组件，下面的内容断言立刻对不上。
   for (const icons of ['current', 'legacy']) {
@@ -2091,6 +2098,206 @@ test('回归护栏：每行的启停开关必须立即提交，并让预览随�
     assert.equal(panel.mutations.length > countBefore, true, '重新打开也必须立即提交')
     assert.equal(previewBodyOf(panel.render()).includes('用中文回答'), true, '重新启用后预览恢复')
     assert.equal(rowSwitchOf(panel.render()).props.checked, true, '开关必须回到开启态')
+  } finally {
+    panel.unmount()
+  }
+})
+
+/**
+ * 三条上下文的宿主报告：拖拽/按键排序用例共用。
+ * id 与正文一一对应，便于断言"到底挪了哪一条"。
+ */
+function threeSegmentReport(overrides = {}) {
+  return oneSegmentReport({
+    segments: [
+      { id: 'a', enabled: true, text: '第一条', bytes: 9, effective: true },
+      { id: 'b', enabled: true, text: '第二条', bytes: 9, effective: true },
+      { id: 'c', enabled: true, text: '第三条', bytes: 9, effective: true }
+    ],
+    ...overrides
+  })
+}
+
+/** 取列表里的规则行（外层 .dec-item，带 data-row-key）。 */
+function rowItems(tree) {
+  return collect(tree).filter((node) => typeof node.props?.className === 'string'
+    && node.props.className.split(' ').includes('dec-item')
+    && typeof node.props['data-row-key'] === 'string')
+}
+
+/** 取每行行首的拖拽手柄按钮。 */
+function dragHandles(tree) {
+  return collect(tree).filter((node) => node.type === 'button'
+    && typeof node.props?.className === 'string'
+    && node.props.className.split(' ').includes('dec-drag-handle'))
+}
+
+/** 拖拽起点事件：测试里预览原语是空实现，只要求 currentTarget 能被 closest 调用。 */
+function dragStartEvent() {
+  return {
+    dataTransfer: { effectAllowed: '', setData() {} },
+    currentTarget: { closest: () => null }
+  }
+}
+
+/** 行上的指针事件：矩形固定为 0..40，clientY 决定落在上半区（before）还是下半区（after）。 */
+function rowDropEvent(clientY) {
+  return {
+    clientY,
+    preventDefault() {},
+    dataTransfer: { dropEffect: '' },
+    currentTarget: {
+      getBoundingClientRect: () => ({ top: 0, height: 40 }),
+      contains: () => false
+    }
+  }
+}
+
+/** 等写入与回读落地（与既有用例同一写法：不赌固定轮数）。 */
+async function flushTicks(rounds = 8) {
+  for (let index = 0; index < rounds; index += 1) await new Promise((resolve) => setImmediate(resolve))
+}
+
+/** 列表行里的位置编号文本，按渲染顺序。 */
+function orderLabels(tree) {
+  return collect(tree)
+    .filter((node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('dec-item-order'))
+    .map((node) => (Array.isArray(node.children) ? node.children.join('') : String(node.children)))
+}
+
+/** 列表行里的正文摘要，按渲染顺序。 */
+function rowPreviews(tree) {
+  return collect(tree)
+    .filter((node) => typeof node.props?.className === 'string' && node.props.className.split(' ').includes('dec-item-preview'))
+    .map((node) => (Array.isArray(node.children) ? node.children.join('') : String(node.children)))
+}
+
+test('回归护栏：拖拽手柄能重排分段、标出落点并在放下时立即提交', async () => {
+  const panel = mountPanel(threeSegmentReport)
+  try {
+    let tree = await panel.settle()
+    assert.equal(rowItems(tree).length, 3)
+    const handles = dragHandles(tree)
+    assert.equal(handles.length, 3, '每条上下文行首都要有拖拽手柄')
+    assert.equal(handles.every((handle) => handle.props.draggable === true), true, '可写时手柄必须可拖')
+    assert.equal(handles[0].props['aria-keyshortcuts'], 'ArrowUp ArrowDown', '手柄必须声明键盘快捷键')
+    assert.equal(String(handles[0].props['aria-description']).includes('方向键'), true, '手柄必须给出可读的用法说明')
+    assert.equal(String(handles[0].props.title).includes('拖动'), true, '手柄必须说明怎么用')
+    assert.equal(gatherStrings(tree).some((text) => text.includes('拖动每行左侧的手柄调整顺序')), true, '多条时给出顺序提示')
+
+    // 拖第一条：整行进入拖拽态
+    handles[0].props.onDragStart(dragStartEvent())
+    tree = panel.render()
+    let rows = rowItems(tree)
+    assert.equal(String(rows[0].props.className).includes('dec-item-dragging'), true, '被拖的行要变淡')
+    assert.equal(String(rows[1].props.className).includes('dec-item-dragging'), false, '其它行不得跟着变淡')
+
+    // 落到第三条的下半区：插到它后面
+    rows[2].props.onDragOver(rowDropEvent(30))
+    tree = panel.render()
+    rows = rowItems(tree)
+    assert.equal(String(rows[2].props.className).includes('dec-drop-after'), true, '落点必须标出插在后面')
+    assert.equal(String(rows[0].props.className).includes('dec-drop-after'), false, '被拖的行不画落点')
+
+    const before = panel.mutations.length
+    rows[2].props.onDrop(rowDropEvent(30))
+    await flushTicks()
+    assert.equal(panel.mutations.length > before, true, '放下必须立即提交')
+    const submitted = panel.mutations[panel.mutations.length - 1]
+    assert.equal(submitted[0].path[0], 'segments')
+    assert.deepEqual(submitted[0].value.map((segment) => segment.id), ['b', 'c', 'a'], '第一条要挪到末尾')
+
+    tree = panel.render()
+    assert.deepEqual(rowPreviews(tree), ['第二条', '第三条', '第一条'], '界面顺序必须与提交顺序一致')
+    assert.deepEqual(orderLabels(tree), ['第 1 条', '第 2 条', '第 3 条'], '序号必须按新顺序重排')
+    assert.equal(String(rowItems(tree)[0].props.className).includes('dec-item-dragging'), false, '放下后必须清掉拖拽态')
+  } finally {
+    panel.unmount()
+  }
+})
+
+test('回归护栏：手柄方向键与「上移/下移」也能重排，且边缘位置禁用', async () => {
+  const panel = mountPanel(threeSegmentReport)
+  try {
+    let tree = await panel.settle()
+    // 展开第一条：上移在首位必须禁用，下移可用
+    collect(tree).filter((node) => node.type === 'button' && node.props['aria-expanded'] !== undefined)[0].props.onClick()
+    tree = panel.render()
+    const upFirst = collect(tree).find((node) => node.type === 'button' && gatherStrings(node).join('') === '上移')
+    const downFirst = collect(tree).find((node) => node.type === 'button' && gatherStrings(node).join('') === '下移')
+    assert.notEqual(upFirst, undefined, '展开后要有上移按钮')
+    assert.equal(upFirst.props.disabled, true, '第一条不能上移')
+    assert.equal(downFirst.props.disabled, false, '第一条可以下移')
+    collect(panel.render()).filter((node) => node.type === 'button' && node.props['aria-expanded'] !== undefined)[0].props.onClick()
+    tree = panel.render()
+
+    // 第二条手柄按 ↑：与第一条交换
+    let before = panel.mutations.length
+    dragHandles(tree)[1].props.onKeyDown({ key: 'ArrowUp', preventDefault() {}, stopPropagation() {} })
+    await flushTicks()
+    assert.equal(panel.mutations.length > before, true, '方向键排序必须立即提交')
+    assert.deepEqual(panel.mutations[panel.mutations.length - 1][0].value.map((segment) => segment.id), ['b', 'a', 'c'])
+
+    // 展开第三条（仍在末位）并点「上移」
+    tree = panel.render()
+    collect(tree).filter((node) => node.type === 'button' && node.props['aria-expanded'] !== undefined)[2].props.onClick()
+    tree = panel.render()
+    const up = collect(tree).find((node) => node.type === 'button' && gatherStrings(node).join('') === '上移')
+    assert.equal(up.props.disabled, false, '末位的上移必须可用')
+    before = panel.mutations.length
+    up.props.onClick()
+    await flushTicks()
+    assert.equal(panel.mutations.length > before, true, '上移按钮必须立即提交')
+    assert.deepEqual(panel.mutations[panel.mutations.length - 1][0].value.map((segment) => segment.id), ['b', 'c', 'a'], '第三条要挪到中间')
+
+    // 展开状态跟的是 id 而不是下标：被移动的第三条仍然展开着
+    tree = panel.render()
+    const expanded = rowItems(tree).find((row) => String(row.props.className).includes('dec-item-open'))
+    assert.notEqual(expanded, undefined, '移动后仍应有一张展开的卡片')
+    assert.equal(expanded.props['data-row-key'], 'c', '展开的必须是被移动的那条')
+    assert.equal(collect(tree).filter((node) => node.type === 'textarea').length, 1, '只应展开一张卡片')
+  } finally {
+    panel.unmount()
+  }
+})
+
+test('回归护栏：拖到原位置或自身不写设置，高亮随放下清掉', async () => {
+  const panel = mountPanel(threeSegmentReport)
+  try {
+    let tree = await panel.settle()
+    const before = panel.mutations.length
+    dragHandles(tree)[0].props.onDragStart(dragStartEvent())
+    tree = panel.render()
+    rowItems(tree)[1].props.onDragOver(rowDropEvent(10))
+    tree = panel.render()
+    assert.equal(String(rowItems(tree)[1].props.className).includes('dec-drop-before'), true, '上半区必须标出插在前面')
+    rowItems(tree)[1].props.onDrop(rowDropEvent(10))
+    await flushTicks()
+    assert.equal(panel.mutations.length, before, '原位放置不得写设置')
+    assert.equal(String(rowItems(panel.render())[1].props.className).includes('dec-drop-before'), false, '放下后落点高亮要清掉')
+  } finally {
+    panel.unmount()
+  }
+})
+
+test('只读时手柄不可拖、方向键与移动按钮都不写设置', async () => {
+  const panel = mountPanel(() => threeSegmentReport({ writable: false }))
+  try {
+    const tree = await panel.settle()
+    const handles = dragHandles(tree)
+    assert.equal(handles.length, 3)
+    assert.equal(handles.every((handle) => handle.props.draggable === false), true, '只读时手柄不得可拖')
+    assert.equal(handles[0].props.disabled, undefined, '手柄本身不禁用（仍可聚焦查看）')
+    const before = panel.mutations.length
+    handles[0].props.onKeyDown({ key: 'ArrowDown', preventDefault() {}, stopPropagation() {} })
+    await flushTicks()
+    assert.equal(panel.mutations.length, before, '只读时方向键不得写设置')
+
+    collect(tree).filter((node) => node.type === 'button' && node.props['aria-expanded'] !== undefined)[1].props.onClick()
+    const expanded = panel.render()
+    const moveButtons = collect(expanded).filter((node) => node.type === 'button' && ['上移', '下移'].includes(gatherStrings(node).join('')))
+    assert.equal(moveButtons.length, 2, '展开后应有两个移动按钮')
+    assert.equal(moveButtons.every((button) => button.props.disabled === true), true, '只读时移动按钮必须禁用')
   } finally {
     panel.unmount()
   }

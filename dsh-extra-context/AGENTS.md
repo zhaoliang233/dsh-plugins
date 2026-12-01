@@ -119,7 +119,7 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 
 - `lib/rules.js`：纯逻辑（规范化 / 过滤 / 渲染 / 预算）。**不对用户文本做任何改写**——`{{…}}` 由 section 的 `interpolate: false` 原样放行，不再用“把 `{{` 拆成零宽字符”的老 hack。只依赖 Node 内置，可在 `node --test` 下独立验证。分段的形状是 `{ id, enabled, text }`：`label`（分段名称）与 `order` 字段都已随功能移除，规范化只挑已知字段，老数据里的残留键一律丢弃；顺序即数组顺序。
 - `lib/index.js`：Cordis 入口。模块作用域导出 `Config`（`enabled` / `segments[{id,enabled,text}]` / `maxBytes`，三者都 `.volatile()`），**并且必须同时挂在 `default` 插件对象上**——loader 的 `unwrapExports()` 在有 default 时返回 default，`runtime.Config` 只从那里读；只写命名导出会让条目拿不到 schema（`entryPresent:false`、动作控件禁用、写入被拒，用户实测反馈，`test/manifest.test.js` 有守卫）→ 版本门 → 装配 section / 状态路由 / **压缩摘要补充指令（`llm/stream`，见实现事实 5）**；`settings.configure({auto:false})` 只声明"本实例自带设置页"。其余导出仅为测试与兼容检查可见。
-- `client.js`：单文件 CJS 惰性 bundle（无构建步骤，逻辑分层靠函数分区）。`apply()` 做三件事：取设置条目控制器（`ctx.configForms.get('dsh-extra-context')`，只用于写入）、注入插件样式表、注册两个插槽（`settings.section` id `extra-context` order 100；`settings.action` id `extra-context-nav-icon` order 100，仅作导航图标补丁的挂载点）。**插件设置入口一律排到 DSH 自带分区之后（`order ≥ 100`），别再按“挨着谁放”挑数字**——0.1.5 用的 25 与内置的 `archived-sessions` 正好并列，谁先谁后只能靠注册顺序决胜；约定见根 `AGENTS.md` 的 Slot 章节。客户端**不**做 schema 校验（bundle 里拿不到 schemastery，`dsh-client-ui-settings` 也不导出 `Schema`）；宿主是权威，组件对任何字段都防御性读取。界面上两个开关（动作行右侧的总开关、每行行首的启停）**都用官方 `Switch`**，插件样式只负责定位（`.dec-master{…margin-left:auto}` / `.dec-row-switch{flex:none}`），不给它写尺寸或配色。
+- `client.js`：单文件 CJS 惰性 bundle（无构建步骤，逻辑分层靠函数分区）。`apply()` 做三件事：取设置条目控制器（`ctx.configForms.get('dsh-extra-context')`，只用于写入）、注入插件样式表、注册两个插槽（`settings.section` id `extra-context` order 100；`settings.action` id `extra-context-nav-icon` order 100，仅作导航图标补丁的挂载点）。**插件设置入口一律排到 DSH 自带分区之后（`order ≥ 100`），别再按“挨着谁放”挑数字**——0.1.5 用的 25 与内置的 `archived-sessions` 正好并列，谁先谁后只能靠注册顺序决胜；约定见根 `AGENTS.md` 的 Slot 章节。客户端**不**做 schema 校验（bundle 里拿不到 schemastery，`dsh-client-ui-settings` 也不导出 `Schema`）；宿主是权威，组件对任何字段都防御性读取。界面上两个开关（动作行右侧的总开关、每行行首的启停）**都用官方 `Switch`**，插件样式只负责定位（`.dec-master{…margin-left:auto}` / `.dec-row-switch{flex:none}`），不给它写尺寸或配色。分段排序有三条入口：行首手柄的 HTML5 拖拽、手柄聚焦后的 ↑/↓、展开后的「上移/下移」（触屏没有 HTML5 拖拽）；三者都改数组顺序并立即提交，拖影用壳层 `useRowDragPreview`（取不到时退化为无预览）。
 
 ## 运行期行为
 
@@ -154,6 +154,7 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 - 界面几何与一致性：图标按钮内容必须同型（回退文本 `'✕'` → 失败）且同尺寸档、规则行字数必须是字符数（回退 `byteLength` → 失败）、计数单位必须是「个字符」（行内退回 `N 字` → 失败，且断言整页不出现裸露的 `N 字`）、预览容器边框足够可见（新增 `border-l1` 规则必须被扫到，只查第一条匹配规则会漏）、客户端 `normalizeSettings` 必须去重、错误边界必须真的接在渲染树上。
 - 预览分区（注入缺陷验证过）：卡片必须**恰好两段** `['dec-preview-text','dec-preview-cost']`，把 `.dec-preview-note` 塞回去 → 2 个用例红；「它写在每次对话的最前面，优先于其他说明」必须出现在标题下方的 `.dec-intro-line` 里，从那里删掉 → 1 个用例红（同时守着"卡片里不得再出现这句"）。
 - 开关与 `label` 移除（本轮新增的护栏，全部**注入缺陷验证过**）：primitives 桩把 `Switch` 渲染成 `type: 'switch'`，于是"用的是官方组件还是自绘控件"在渲染树上可判定——①去掉 `.dec-master{margin-left:auto}` → 顶部排版用例红；②把总开关/行内开关换回自绘按钮或原生 checkbox → 4 个用例红（含 `dec-check` 残留检测）；③行内开关丢掉 `dec-row-switch` 定位类 → 4 个用例红；④行内开关被按下 `disabled: true` → 「写入进行中不得禁用输入控件」用例红；⑤新增分段时把 `label` 写回去 → 2 个用例红（添加分段的字段清单断言 + 脏数据用例）。另外 `decode`、`buildStatus`、`normalizeSettings` 与真实 schemastery 的 `toJSON()` 各有一条"不得再出现 `label`"的断言。
+- 排序（本轮新增，全部注入缺陷验证过）：拖拽重排后提交的 `segments` 顺序必须是 `['b','c','a']`（把 `dropOn` 里的 `moveSegment` 调用删掉 → 1 个用例红）；手柄必须 `draggable` 且声明 `aria-keyshortcuts`（改成 `draggable: false` → 1 个用例红）；方向键/上移下移必须真的交换（把 offset 改成 0 → 1 个用例红）；拖到自己原位不得写设置；只读时手柄不可拖、方向键与移动按钮都不写设置。
 - 导航图标补丁：挂载点/CSS 变量/dataset 键**三处同源**（各自写一遍字面量就会静默失效）、0.2.2 sprite 图标必须经 `ICON_SYMBOLS` 还原成自包含 mask（残留 `<use>` 会空白）、必须补 `xmlns`、可回滚（引用计数递减、断开 MutationObserver、重建后补回）、`apply` 必须注册 `settings.action`、样式必须插件级注入（删掉 `apply()` 里的 `installStyles(ctx)` → 单测与 `tools/dsh-icons/verify-nav-icon.js` 的 `stylesInjected/originalIconHidden/maskApplied/squareIconBox` 四项同时失败）、样式表引用计数必须递减而不是清零。
 
 测试基建的两个坑（写在 `test/client.test.js` 顶部，勿简化）：**React 桩必须按组件实例分池**——曾用“全局游标 + 全局数组”，父子组件 hook 槽位互相推挤，同一 `useRef` 位置在不同渲染轮次返回不同对象，看起来像产品缺陷、实际是桩的错；**`useCallback` 桩必须真记忆化**——曾写成 `useCallback(fn) { return fn }`，回调标识每轮变化，`useEffect([flush])` 的清理每轮重跑，“打字过程中不得写设置”的守卫因此恒为真。
@@ -170,9 +171,10 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 - **没有保存动作，也不做“打字即写入”**：输入过程只改本地（`editLocal`），**失焦时提交**（`commitPending`）；显式动作（添加/删除/总开关/每行的启停开关）点了即写；组件卸载时兜底写入未提交的改动。提交串行化（pending + flush）避免并发覆盖，成功不提示，只有写入失败才出现错误与重试。（曾用“输入停顿 600ms 自动写入”，写入触发的重渲染打断输入，已改掉并加回归测试。）
 - **输入控件绝不禁用**：写入期间 `busy` 为真，而给已聚焦元素加 `disabled` 会让浏览器强制失焦（表现为“打字一停顿就再也输入不了”）。`textarea` 与每行的启停开关显式 `disabled: false`，`busy` 只用于动作控件（「+ 添加上下文」与总开关）。
 - **开关/增删必须当场提交**：这些是明确点击动作（没有“边打边看”的过程），漏提交会表现为“切了像没切”。
+- **排序有三条入口，缺一不可**：桌面用行首手柄的 HTML5 拖拽（拖影来自壳层 `useRowDragPreview`，取不到时退化为无预览）；键盘在手柄上按 ↑/↓；触屏用展开后的「上移/下移」——**HTML5 拖拽在移动端不触发**，只做拖拽等于移动端没排序。三者都走 `moveSegment`（数组顺序 = 提示词拼接顺序），放下/点按钮即提交，拖到原位不写设置。`draggable` 只跟 `writable`、不跟 `busy`：写入中禁用会打断进行中的拖拽，且提交本来就会排队。拖拽态与落点高亮只影响界面，展开状态按 id 记录，重排后卡片跟着条目走。
 - **两个开关都用官方 `Switch`，不自绘**（用户要求“开关组件在 dsh 中可以直接拿来用”）：动作行里是「总开关」（左侧配一行可见小字，容器 `.dec-master` 用 `margin-left:auto` 贴右），每行行首是启停开关（`.dec-row-switch`）。开关的尺寸、开启态品牌色轨道、圆角拇指、焦点环、过渡全部由壳层组件负责，插件样式**只做定位**（早先的实现是自绘按钮 + `.dec-btn-on` 中性填充，深色主题下还要额外绕开品牌色，已删除）。
 - **`label`（分段名称）字段已整体移除**：界面、客户端规范化、`buildStatus` 状态行、宿主规范化与设置 schema 五处都不再认识它。schemastery 对未知键是 **merge 保留**（`object` 非 strict），所以老设置文件里的 `label:` 不会让校验失败，但也**不会**被读进来；两侧规范化只挑 `id/enabled/text`，因此脏数据里的 label 既不出现在界面上，也不会被重新提交回去。改这条时注意别只改一边：`test/client.test.js` 的 `decode`、添加分支与 `test/host.test.js` 的 `normalizeSettings`/`buildStatus`/schema 都有断言。
-- **图标按钮两条硬约束**（用户实测反馈，两次都踩过）：①内容必须同型——删除按钮原用文本 `'✕'`、展开按钮用 SVG，class 相同却因基线对齐差 1.5px；现在两者都是 SVG，按钮 `inline-flex` + `align-items:center` 居中、图标 `display:block` 去掉行内盒间隙，**别把图标按钮的内容写成文本字符**（它还会随字体渲染变化）。②同行同档——图标取值走 `iconOf()` 候选链，首项是当前字重档位（`…Medium` 或 `…Regular`），同一行取同一档。曾把两档混搭（`IconCloseOutline16` 配 `IconTriangleRightFill14`），实测删除图标 12×12、箭头 5×8，明显一大一小。
+- **图标按钮两条硬约束**（用户实测反馈，两次都踩过）：①内容必须同型——删除按钮原用文本 `'✕'`、展开按钮用 SVG，class 相同却因基线对齐差 1.5px；现在两者都是 SVG，按钮 `inline-flex` + `align-items:center` 居中、图标 `display:block` 去掉行内盒间隙，**别把图标按钮的内容写成文本字符**（它还会随字体渲染变化）。②同行同档——图标取值走 `iconOf()` 候选链，首项是当前字重档位（`…Medium` 或 `…Regular`），同一行取同一档。曾把两档混搭（`IconCloseOutline16` 配 `IconTriangleRightFill14`），实测删除图标 12×12、箭头 5×8，明显一大一小。本轮加入的拖拽手柄与删除/展开同处一行，因此**三个图标必须同档**；能力解析清单的断言已扩到三个。
 - **呈现用字符数、判断用字节数**（用户反馈“字符统计跟我看到的字数不一致”）：UTF-8 一个汉字 3 字节，把字节数标成“字”会大出约 2.7 倍（实测那条 67 字的规则显示成 183）。`characterCount()`（`Intl.Segmenter` 字素簇，emoji/组合字符算一个可见字符）**只用于界面呈现**（规则行「N 个字符」、预览「约 N 个字符 · 约 N tokens」）；`byteLength()`（UTF-8 字节）**只用于预算与上限**（`overBudget` 必须字节口径，宿主上限 `maxBytes` 就是字节，换成字符数会“看着没超、实际已超”）。新增任何“给用户看的体积数字”时先问：这是字节还是字符？
 - **计数单位全界面统一为「字符」**（用户反馈：行内写「N 字」、预览写「约 N 个字符」，同一份数字两种叫法）：行内是精确字素计数，不写“约”；“约”只留给预览里的 token 估算。测试同时断言"行内数字 == 实际字符数"与"整页不得出现裸露的 `N 字`"（注入回 `N 字` → 变红）。
 - **预览是本地渲染的单一数据源**：`previewText()` 必须与宿主 `renderExtraContext()` 口径一致（含前置说明与前后标记），空内容时**不得**渲染包裹结构；曾让预览在“本地/宿主”两份数据间切换，导致勾选后预览显示旧值（`test/client.test.js` 有跨端一致性断言守着两边固定文字）。
@@ -187,7 +189,7 @@ npm test
 npm run pack:check
 ```
 
-- 当前测试 77 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、导航图标补丁、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
+- 当前测试 81 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、拖拽排序（三条入口）、导航图标补丁、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
 - 关键守卫：`test/host.test.js` 的版本门/定位/合并优先级；`test/client.test.js` 的渲染/写入/预览/样式；`test/manifest.test.js` 的四处同源与 `Config` 导出。
 - 历史逐轮数据与注入缺陷验证见 `docs/compat-log.md` 的 F1 等轮次；真实部署已验证 `/status`、设置分区、写盘、新会话自动带入上下文。
 - 导航图标补丁的几何用 `node tools/dsh-icons/verify-nav-icon.js --plugin dsh-extra-context --measure` 离线量；裸 `/plugins/<id>/client.js` 取不到，客户端加载只能看页面现象。
