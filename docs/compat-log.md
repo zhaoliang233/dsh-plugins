@@ -48,13 +48,13 @@
 
 ---
 
-## 当前发布记录（截至 2026-11-27）
+## 当前发布记录（截至 2026-12-01）
 
 | 包 | 版本 | 发布线 |
 |---|---|---|
 | `dsh-default-tuner` | `0.4.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-default-workspace` | `0.4.0` | `>=0.2.2-alpha.2 <0.2.3` |
-| `dsh-extra-context` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
+| `dsh-extra-context` | `0.7.0` | `>=0.2.3-alpha.2 <0.2.4`（2026-12-01 发布，设置页拖拽排序；0.6.0 跨到本条发布线） |
 | `dsh-local-plugin-manager` | `0.6.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-auto-load-history` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-chat-archive-manager` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
