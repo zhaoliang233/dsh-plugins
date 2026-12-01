@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| U3（2026-12-01，功能新增） | `0.2.3-alpha.2` | `dsh-sticky-user-bubble` 增加设置 → 通用总开关（默认开启）：关闭后不渲染 layer/host、不绑定 Session/Chat、不注册测量监听；偏好存 `localStorage` 并跨标签页同步。单测 34/34、打包 8 文件；隔离宿主 + 无头 Chrome 实测开关前/关闭/恢复三态与 0 控制台报错。发布 `0.7.0`（三项核对通过） |
 | U2（2026-11-26，遮挡修复） | `0.2.3-alpha.2` | 用户报告会话面板被吸顶气泡遮挡。定位：面板是 0.2.3 新增的 `aside[data-session-panel]`（`docked`/`overlay`），`overlay` 形态在会话内容层，吸顶气泡在 `shell.overlay`（z-index 20）必然盖住它；1180×713 实测相交 2520px²。修复在 `dsh-sticky-user-bubble`：相交时左移到面板左侧（8px 间隙，不越正文列左边界），放不下则隐藏，面板关闭恢复；`docked` 不触发。隔离宿主实测 1512/1180/900 三档 + 四档滚动位置全过，单测 30/30。已提交 `cec51b4`、发布 `0.6.0`（三项核对通过） |
 | U1（2026-11-26，跨线升级） | `0.2.2 → 0.2.3-alpha.2` | 9 个已装插件逐条换线到 `>=0.2.3-alpha.2 <0.2.4`：版本门/四处同源、`connection.requestRejection()`→路由 `auth:'required'`（6 个宿主插件）、`uiSession.sessionStatus` 独立服务（running-indicator）、`dsh-atomic-write` 依赖升线（local-plugin-manager）。逐个 `publish:check` 全绿（77/19/40/26/54/48/28/81/47）；隔离宿主启动图含全部 9 个插件，6 条 status 路由带 cookie 全 200、无 cookie 401。**未提交、未发版**；真机 GUI（sticky 几何 / archive 删除恢复 / mcp 交互）与发版 bump 待用户检查 |
 | N2（2026-11-26，跨线侦察） | `0.2.2-rc.2 → 0.2.3-alpha.2` | 运行版本越线：9 个插件自身门判 unsupported、host 半体 inert，但平台门按「预发布参与范围比较」判 compatible，9 个 client bundle 仍进启动图（**半装配**）。`0.2.2-rc.2→rc.5` 只 23 包变化、够不着契约；`rc.5→0.2.3-alpha.2` 329 包变化、新增 16、移除 5。0.2.3 删掉 `connection.requestRejection()`、样式认领改 `meta().stylesheets`、移除两个 settings-plugins 客户端包。**跨线需逐插件重做契约**；退回 npm `latest`（`0.2.2-rc.5`）仍是线内选择 |
@@ -58,12 +59,31 @@
 | `dsh-local-plugin-manager` | `0.6.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-auto-load-history` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-chat-archive-manager` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
-| `dsh-sticky-user-bubble` | `0.6.0` | `>=0.2.3-alpha.2 <0.2.4`（2026-11-27 发布，会话面板让位） |
+| `dsh-sticky-user-bubble` | `0.7.0` | `>=0.2.3-alpha.2 <0.2.4`（2026-12-01 发布，设置 → 通用总开关；0.6.0 为会话面板让位） |
 | `dsh-mobile-compat` | `0.5.1` | `>=0.2.0-rc.2 <0.2.1` |
 | `dsh-mcp-workbench` | `0.2.0` | `>=0.2.2-alpha.2 <0.2.3`（2026-11-12 改造为官方 mcp-manager UI；2026-11-09 首发 `0.1.0`；原名 `dsh-mcp-console`） |
 | `dsh-workspace-running-indicator` | `0.1.0` | `>=0.2.2-alpha.3 <0.2.3`（2026-11-09 首发） |
 
 发版前用 `npm view <包名> version maintainers` 复核；上表是历史快照，不是长期真相。
+
+## U3：`dsh-sticky-user-bubble` 设置 → 通用总开关（2026-12-01，`0.2.3-alpha.2`）
+
+**需求**：为吸顶气泡增加可关闭的总开关，设置项放在设置 → 通用。
+
+**实现**（`0.7.0`，纯客户端）：
+- `client.js` 新增 `localStorage['dsh-sticky-user-bubble.enabled']`（默认 `true`，只有显式 `false/off/0` 才关闭），`storage` 事件跨标签页同步；localStorage 不可用或写入被拒时保留内存值。
+- `settings.general.item` 注册 `id: dsh-sticky-user-bubble/preference`、`order: 120`、`locale: dsh-sticky-user-bubble`；控件用官方 `Switch`，行样式复刻通用行并以 `data-plugin` 标记样式表，随 `ctx.effect` 卸载。
+- 关闭时 `shell.overlay` entry 返回 `null`（layer/host 不渲染），测量 effect 直接返回，不绑定 Session/Chat、不注册任何监听；重新打开后按当前滚动位置恢复。
+- `package.json` 升到 `0.7.0`，`dsh.client.inject` 补 `@deepseek-ai/dsh-client-locale` 与 `@deepseek-ai/dsh-client-ui-settings-general`。
+
+**验证**：
+- `npm run publish:check`：单测 34/34、打包 8 文件（33839 bytes）。
+- 隔离 DSH 0.2.3-alpha.2 宿主 + 无头 Chrome：启动图含本包与 locale/settings-general 依赖；默认开启时 layer/host 与 `style[data-plugin="dsh-sticky-user-bubble"]` 存在，0 控制台报错；`localStorage=false` 重载后 layer/host 消失、样式保留，改回 `true` 后恢复。
+- 用户在真实 GUI（未重启 `dsh web`，仅刷新）看到设置 → 通用开关并通过开启/关闭验证——再次确认客户端 bundle 从 `link:` 源码实时读取，`dsh.client.inject` 元数据不改变运行中宿主的功能。
+- 设置行依赖的 `settings.general.item`、官方 `Switch`、`locale.register` 与 `dsh-auto-load-history` 的同款实现逐项核对。
+
+**发布**：`0.7.0` 于 2026-12-01 由 tag `dsh-sticky-user-bubble-v0.7.0`（commit `d949fc2`）经 OIDC 发布；registry 版本、SLSA provenance、GitHub Release 三项核对通过，tag 命名空间一致。
+
 
 ## U2：会话面板被吸顶气泡遮挡（2026-11-26，`0.2.3-alpha.2`）
 
