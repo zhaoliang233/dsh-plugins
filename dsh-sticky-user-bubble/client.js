@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
     const React = require('react')
+    // The shipped switch keeps the General row visually native without owning any
+    // control styling: 36x20 track, brand colour when on, `aria-checked` driven.
+    const { Switch } = require('@deepseek-ai/dsh-client-ui-primitives')
     const PLUGIN_ID = 'dsh-sticky-user-bubble'
     const OVERLAY_ID = PLUGIN_ID
     const SCROLL_SELECTOR = '[data-conversation-scroll]'
@@ -52,6 +55,44 @@ window.__ModuleLoader__.load({
       'tabSize', 'textAlign', 'textDecoration', 'textIndent', 'textShadow',
       'textTransform', 'verticalAlign', 'whiteSpace', 'wordBreak'
     ]
+
+    // ------------------------------------------------------------ preference
+    const LOCALE_NS = PLUGIN_ID
+    // Client-local preference: pinning is a browser reading choice, not Host state,
+    // so it lives in localStorage like DSH's own transcript width / draft preferences.
+    const STORAGE_KEY = `${PLUGIN_ID}.enabled`
+    const DEFAULT_ENABLED = true
+    // Settings -> General rows contributed by plugins follow the shipped ones
+    // (current-version is 100); 110 is taken by dsh-auto-load-history.
+    const ROW_ID = `${PLUGIN_ID}/preference`
+    const ROW_ORDER = 120
+    const STYLE_TAG_ID = `${PLUGIN_ID}/StickyUserBubbleRow.css`
+    const LOCALE_ZH = {
+      'row.title': '吸顶用户气泡',
+      'row.description': '阅读长对话时，把已滚出对话顶部的用户气泡固定在阅读区顶部，点击可跳回原消息。',
+      'row.switch': '固定已滚出顶部的用户气泡'
+    }
+    const LOCALE_EN = {
+      'row.title': 'Sticky user bubble',
+      'row.description': 'Keep the latest user bubble that scrolled past the top of a long conversation pinned above the reading area; activating it returns to the original message.',
+      'row.switch': 'Pin user bubbles that scroll past the top'
+    }
+    // Same shipped General row chrome (row/rowText/title/desc) so the contribution
+    // looks native; only the class prefix and stylesheet tag are ours.
+    const CSS_TEXT = '.dshsub_row{border-bottom:.5px solid var(--dsw-alias-border-l2);align-items:center;gap:8px;padding:16px 0;display:flex}'
+      + '.dshsub_rowText{flex-direction:column;flex:1;gap:4px;min-width:0;padding-right:48px;display:flex}'
+      + '.dshsub_title{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:400;line-height:22px}'
+      + '.dshsub_desc{color:var(--dsw-alias-label-tertiary);font-size:12px;font-weight:400;line-height:18px}'
+    const CSS_CLASS = {
+      row: 'dshsub_row',
+      rowText: 'dshsub_rowText',
+      title: 'dshsub_title',
+      desc: 'dshsub_desc'
+    }
+    // Subscribe/getSnapshot stand-ins for a slot that does not inject the preference
+    // face (older harnesses only pass `useSessions`); the feature then stays enabled.
+    const ALWAYS_SUBSCRIBE = () => () => {}
+    const ALWAYS_ENABLED = () => true
 
     const EMPTY_SESSION_SOURCE = {
       subscribe() { return () => {} },
@@ -1190,7 +1231,7 @@ window.__ModuleLoader__.load({
       return true
     }
 
-    function usePinnedMeasurement(currentId, userIndex) {
+    function usePinnedMeasurement(currentId, userIndex, enabled) {
       const overlayRef = React.useRef(null)
       const copyHostRef = React.useRef(null)
       const modelRef = React.useRef(userIndex)
@@ -1198,6 +1239,9 @@ window.__ModuleLoader__.load({
       modelRef.current = userIndex
 
       React.useEffect(() => {
+        // Off means off: no listeners, no observers, no clone. The layer itself is
+        // not rendered by the caller, so this effect owns nothing while disabled.
+        if (!enabled) return undefined
         let disposed = false
         let scroll = null
         let currentPin = null
@@ -1407,11 +1451,12 @@ window.__ModuleLoader__.load({
           observedSource = null
           observedSourceRoot = null
         }
-      }, [currentId])
+      }, [currentId, enabled])
 
       React.useEffect(() => {
+        if (!enabled) return
         refreshRef.current?.(false)
-      }, [currentId, userIndex])
+      }, [currentId, userIndex, enabled])
 
       return { overlayRef, copyHostRef }
     }
@@ -1433,18 +1478,174 @@ window.__ModuleLoader__.load({
       return undefined
     }
 
+    // -------------------------------------------------------- preference store
+
+    /**
+     * Resolve the persisted preference. Only an explicit stored off value disables
+     * pinning, so an unreadable entry falls back to the default (on).
+     * @param raw - value read from client storage, or null when absent.
+     * @returns the resolved preference.
+     */
+    function parseStoredEnabled(raw) {
+      if (raw === null || raw === undefined) return DEFAULT_ENABLED
+      const normalized = String(raw).trim().toLowerCase()
+      if (normalized === 'false' || normalized === 'off' || normalized === '0') return false
+      if (normalized === 'true' || normalized === 'on' || normalized === '1') return true
+      return DEFAULT_ENABLED
+    }
+
+    /**
+     * Resolve client storage without letting a denied or absent store break apply.
+     * @returns localStorage, or null when unusable.
+     */
+    function resolveStorage() {
+      try {
+        if (typeof localStorage === 'undefined' || localStorage === null) return null
+        return localStorage
+      } catch {
+        return null
+      }
+    }
+
+    function readEnabled(storage) {
+      if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return DEFAULT_ENABLED
+      try {
+        return parseStoredEnabled(storage.getItem(STORAGE_KEY))
+      } catch {
+        return DEFAULT_ENABLED
+      }
+    }
+
+    function writeEnabled(storage, value) {
+      if (storage === null || storage === undefined || typeof storage.setItem !== 'function') return
+      try {
+        storage.setItem(STORAGE_KEY, value ? 'true' : 'false')
+      } catch {
+        // A denied write keeps the in-memory value; reload re-reads storage.
+      }
+    }
+
+    /**
+     * Create the preference store shared by the overlay and the settings row.
+     * @param storage - storage-like object, or null when unavailable.
+     * @returns stable reader, subscriber, writer, and cross-tab reload.
+     */
+    function createPreferenceStore(storage) {
+      let enabled = readEnabled(storage)
+      const listeners = new Set()
+      const publish = () => {
+        for (const listener of [...listeners]) {
+          try {
+            listener()
+          } catch (error) {
+            console.error(`[${PLUGIN_ID}] preference listener failed:`, error)
+          }
+        }
+      }
+      return {
+        get: () => enabled,
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+        set: (next) => {
+          const value = next === true
+          if (value === enabled) return
+          enabled = value
+          writeEnabled(storage, value)
+          publish()
+        },
+        reload: () => {
+          const next = readEnabled(storage)
+          if (next === enabled) return
+          enabled = next
+          publish()
+        }
+      }
+    }
+
+    /**
+     * Install this plugin's stylesheet once per page.
+     * @param ctx - client plugin context owning the disposer.
+     * @param doc - document when one exists.
+     */
+    function installStyleTag(ctx, doc) {
+      if (doc === null || doc === undefined || typeof doc.createElement !== 'function') return
+      const existing = typeof doc.querySelector === 'function'
+        ? doc.querySelector(`style[data-plugin-css="${STYLE_TAG_ID}"]`)
+        : null
+      if (existing !== null) return
+      if (doc.head === null || doc.head === undefined) return
+      const tag = doc.createElement('style')
+      tag.setAttribute('data-plugin', PLUGIN_ID)
+      tag.setAttribute('data-plugin-css', STYLE_TAG_ID)
+      tag.textContent = CSS_TEXT
+      doc.head.appendChild(tag)
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => () => {
+          if (tag.parentNode !== null && tag.parentNode !== undefined) tag.parentNode.removeChild(tag)
+        }, `${PLUGIN_ID}: styles`)
+      }
+    }
+
+    /**
+     * Keep other tabs' toggles in sync with this page.
+     * @param preference - store to reload on a storage event.
+     * @returns disposer, or undefined when the page has no storage events.
+     */
+    function watchStorage(preference) {
+      if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+      const listener = (event) => {
+        if (event === null || event === undefined || event.key !== STORAGE_KEY) return
+        preference.reload()
+      }
+      window.addEventListener('storage', listener)
+      return () => {
+        window.removeEventListener('storage', listener)
+      }
+    }
+
+    /**
+     * Render the General-settings row for the sticky-bubble preference.
+     * @param props - composed slot props: preference face, writer, and locale seat.
+     * @returns the row element.
+     */
+    function StickyUserBubbleRow({ getEnabled, subscribeEnabled, setEnabled, t }) {
+      const enabled = React.useSyncExternalStore(subscribeEnabled, getEnabled, getEnabled)
+      const translate = typeof t === 'function' ? t : (key) => key
+      return React.createElement('div', {
+        className: CSS_CLASS.row,
+        'data-dsh-sticky-user-bubble-row': ''
+      },
+      React.createElement('div', { className: CSS_CLASS.rowText },
+        React.createElement('div', { className: CSS_CLASS.title }, translate('row.title')),
+        React.createElement('div', { className: CSS_CLASS.desc }, translate('row.description'))),
+      React.createElement(Switch, {
+        checked: enabled,
+        label: translate('row.switch'),
+        onChange: (next) => {
+          setEnabled(next)
+        }
+      }))
+    }
+
     function createStickyUserBubbleOverlay(sessions, uiConversation) {
-      return function StickyUserBubbleOverlay({ useSessions }) {
+      return function StickyUserBubbleOverlay({ useSessions, getEnabled = ALWAYS_ENABLED, subscribeEnabled = ALWAYS_SUBSCRIBE }) {
+        const enabled = React.useSyncExternalStore(subscribeEnabled, getEnabled, getEnabled)
         const currentId = useSessions(currentSessionIdOf)
+        // While off, do not even bind the Session or Chat faces.
+        const activeId = enabled ? currentId : undefined
         let binding
         let session
         let chatSource = EMPTY_CHAT_SOURCE
-        if (currentId !== undefined && currentId !== null) {
+        if (activeId !== undefined && activeId !== null) {
           try {
-            binding = sessions.binding(currentId)
+            binding = sessions.binding(activeId)
             session = binding?.session
             const conversation = typeof uiConversation?.binding === 'function'
-              ? uiConversation.binding(currentId)
+              ? uiConversation.binding(activeId)
               : undefined
             const target = conversation?.target?.('chat')
             if (target !== undefined
@@ -1472,7 +1673,7 @@ window.__ModuleLoader__.load({
         const chatSnapshot = React.useSyncExternalStore(subscribeChat, getChatSnapshot, getChatSnapshot)
         const activeSnapshot = snapshot !== undefined
           && snapshot !== null
-          && snapshot.sessionId === currentId
+          && snapshot.sessionId === activeId
           && snapshot.removed !== true
           && snapshot.openState === 'open'
           ? snapshot
@@ -1480,7 +1681,10 @@ window.__ModuleLoader__.load({
         const userIndex = activeSnapshot === undefined
           ? new Map()
           : buildUserIndex(activeSnapshot, chatSnapshot)
-        const measured = usePinnedMeasurement(currentId, userIndex)
+        const measured = usePinnedMeasurement(activeId, userIndex, enabled)
+        // Hooks above stay unconditional; the DOM and every measurement listener
+        // belong to the enabled state only.
+        if (!enabled) return null
 
         const layerStyle = {
           position: 'absolute',
@@ -1509,16 +1713,69 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const inject = ['slots', 'sessions', 'uiConversation']
+    const inject = ['slots', 'sessions', 'uiConversation', 'locale']
     function apply(ctx) {
+      const doc = typeof document === 'undefined' ? null : document
+      const preference = createPreferenceStore(resolveStorage())
+      installStyleTag(ctx, doc)
+      const locale = ctx.locale
+      if (locale !== undefined && locale !== null && typeof locale.register === 'function') {
+        ctx.effect(() => locale.register(LOCALE_NS, { zh: LOCALE_ZH, en: LOCALE_EN }), `${PLUGIN_ID}: dictionaries`)
+      }
+      const stopWatchingStorage = watchStorage(preference)
+      if (stopWatchingStorage !== undefined && typeof ctx.effect === 'function') {
+        ctx.effect(() => stopWatchingStorage, `${PLUGIN_ID}: preference sync`)
+      }
       ctx.slots.inject('shell.overlay', () => ctx.slots.register(
-        { name: 'shell.overlay', id: OVERLAY_ID, order: 0 },
+        {
+          name: 'shell.overlay',
+          id: OVERLAY_ID,
+          order: 0,
+          inject: () => ({
+            getEnabled: preference.get,
+            subscribeEnabled: preference.subscribe
+          })
+        },
         createStickyUserBubbleOverlay(ctx.sessions, ctx.uiConversation)
+      ))
+      ctx.slots.inject('settings.general.item', () => ctx.slots.register(
+        {
+          name: 'settings.general.item',
+          id: ROW_ID,
+          order: ROW_ORDER,
+          locale: LOCALE_NS,
+          inject: () => ({
+            getEnabled: preference.get,
+            subscribeEnabled: preference.subscribe,
+            setEnabled: preference.set
+          })
+        },
+        StickyUserBubbleRow
       ))
     }
 
     exports.inject = inject
     exports.apply = apply
+    // Inspector-visible test surface only; not part of the plugin's runtime API.
+    exports.__test = {
+      ALWAYS_ENABLED,
+      ALWAYS_SUBSCRIBE,
+      DEFAULT_ENABLED,
+      LOCALE_EN,
+      LOCALE_ZH,
+      OVERLAY_ID,
+      PLUGIN_ID,
+      ROW_ID,
+      ROW_ORDER,
+      STORAGE_KEY,
+      STYLE_TAG_ID,
+      createPreferenceStore,
+      createStickyUserBubbleOverlay,
+      parseStoredEnabled,
+      readEnabled,
+      resolveStorage,
+      writeEnabled
+    }
     return module.exports
   }
 })

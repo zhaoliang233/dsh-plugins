@@ -5,6 +5,7 @@
 ## 功能
 
 - 固定当前已**完整**滚出对话可视区顶部的用户或 durable steering 气泡；向上、向下滚动时按真实消息顺序切换。
+- 设置 → 通用提供「吸顶用户气泡」总开关（默认开启）：关闭后不渲染固定副本，也不注册任何滚动、尺寸或 DOM 监听；偏好保存在浏览器本地，刷新后保持，并在同一浏览器的多个标签页之间同步。
 - 原气泡仍有任何可见部分（包括底部内边距与圆角）时保持隐藏，不会出现原气泡与副本同时可见。
 - 下一条用户卡片进入顶部区域时，固定气泡像列表 sticky 标题一样被它顶出去（超出对话顶边的部分被裁掉），不会盖住新卡片，并保持与对话一致的消息间距；新卡片到达阅读线时固定气泡完全消失。
 - 与 DSH 的**会话面板**共存：面板以悬浮形态出现在正文右上时，固定气泡让到面板左侧（保留间距）；正文列放不下时暂时收起，面板关闭或移开后自动恢复。停靠在正文右侧的面板不触发让位。
@@ -26,7 +27,7 @@
 
 ```bash
 dsh plugin --profile web add dsh-sticky-user-bubble        # 安装
-dsh plugin --profile web add dsh-sticky-user-bubble@0.6.0  # 升级到指定版本
+dsh plugin --profile web add dsh-sticky-user-bubble@0.7.0  # 升级到指定版本
 dsh plugin --profile web remove dsh-sticky-user-bubble     # 卸载
 ```
 
@@ -43,7 +44,7 @@ dsh plugin --profile web remove dsh-sticky-user-bubble     # 卸载
 - 尚未成为 durable 节点的 pending steering 行不参与切换；尚未点「加载更早」的历史消息也不在当前窗口内，插件有意不自动调用 `loadOlder()`。
 - 展开窗口只剩消息间距级空间时 hover 不再展开（避免退化成极窄的内部滚动窗口）；要读全文，向上滚一点让下一张卡片离开即可恢复。
 - 会话面板让位依赖 DSH 的 `[data-session-panel]` 标记：标记消失时退回旧行为（固定气泡不再让位），固定气泡本身不受影响。
-- 这是纯客户端行为：不提供开关、不保存历史数据、也不新增 Host 路由。
+- 这是纯客户端行为：不保存消息数据、不新增 Host 路由；唯一的持久化是浏览器 `localStorage` 里的启用偏好。
 
 ## License
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-sticky-user-bubble",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/zhaoliang233/dsh-plugins/tree/main/dsh-sticky-user-bubble#readme",
   "bugs": "https://github.com/zhaoliang233/dsh-plugins/issues",
-  "description": "阅读长对话时把已滚出对话顶部的用户气泡固定在阅读区顶部。",
+  "description": "阅读长对话时把已滚出对话顶部的用户气泡固定在阅读区顶部（设置 → 通用的开关可关闭）。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -31,7 +31,9 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-chat"
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-settings-general"
       ]
     }
   },

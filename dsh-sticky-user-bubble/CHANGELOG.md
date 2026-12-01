@@ -2,6 +2,20 @@
 
 本文件记录本项目的所有重要变更。
 
+## [0.7.0] - 2026-12-01
+
+### 新增
+
+- 设置 → 通用新增「吸顶用户气泡」总开关（默认开启）：关闭后不渲染固定副本，也不注册滚动、尺寸、字体与 DOM 监听，重新打开后按当前滚动位置恢复。
+- 偏好写入 `localStorage['dsh-sticky-user-bubble.enabled']`，刷新后保持，并通过 `storage` 事件在同一浏览器的多个标签页之间同步；localStorage 不可用或写入被拒时保留内存值。
+- 设置行使用官方 `Switch`（`@deepseek-ai/dsh-client-ui-primitives`），行样式复刻通用设置行，`order: 120` 排在 DSH 自带行与 dsh-auto-load-history 之后。
+- `package.json#dsh.client.inject` 补 `@deepseek-ai/dsh-client-locale` 与 `@deepseek-ai/dsh-client-ui-settings-general`。
+
+### 文档与测试
+
+- 单测新增偏好解析/存储、设置行注册与 `Switch` 交互、样式标签、关闭态完全不渲染/不监听等 4 条用例，共 34 项。
+- README/AGENTS/PUBLISHING 同步开关位置、关闭语义、跨标签同步与设置行依赖。
+
 ## [0.6.0] - 2026-11-26
 
 ### 新增

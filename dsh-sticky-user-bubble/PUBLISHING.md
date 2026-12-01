@@ -12,8 +12,8 @@ npm publish --dry-run      # 跑 prepublishOnly 并构造包，不上传
 ## 打 tag
 
 ```bash
-git tag dsh-sticky-user-bubble-v0.3.0
-git push origin dsh-sticky-user-bubble-v0.3.0
+git tag dsh-sticky-user-bubble-v0.7.0
+git push origin dsh-sticky-user-bubble-v0.7.0
 ```
 
 ## 安装路线
@@ -26,7 +26,7 @@ git push origin dsh-sticky-user-bubble-v0.3.0
 release_root="$(mktemp -d /tmp/dsh-sticky-user-bubble-release.XXXXXX)"
 mkdir -p "$release_root/artifacts"
 npm pack --ignore-scripts --pack-destination "$release_root/artifacts"
-tarball="$release_root/artifacts/dsh-sticky-user-bubble-0.3.0.tgz"   # 换成本次发布的版本
+tarball="$release_root/artifacts/dsh-sticky-user-bubble-0.7.0.tgz"   # 换成本次发布的版本
 DSH_HOME="$release_root/dsh-home" \
   dsh plugin --profile web add "$tarball" --config.minimumReleaseAge=0
 DSH_HOME="$release_root/dsh-home" dsh web --dump-config
@@ -37,7 +37,8 @@ DSH_HOME="$release_root/dsh-home" dsh plugin --profile web remove dsh-sticky-use
 
 客户端行为有改动时，重启后刷新页面，在长对话里确认：
 
-- `dsh web --dump-config` 的 bundle graph 含 `dsh-sticky-user-bubble`，boot graph 含 `@deepseek-ai/dsh-client-ui-chat`。
+- `dsh web --dump-config` 的 bundle graph 含 `dsh-sticky-user-bubble`，boot graph 含 `@deepseek-ai/dsh-client-ui-chat`、`@deepseek-ai/dsh-client-ui-settings-general` 与 `@deepseek-ai/dsh-client-locale`。
+- 设置 → 通用出现「吸顶用户气泡」开关；关闭后 layer/host 不再渲染、滚动监听消失，刷新保持关闭，重新打开后恢复。
 - 顶部初始隐藏；原气泡（含底部内边距与圆角）完全离开可视区后才出现副本。
 - 让位时保留消息间距、新卡片不被遮挡；点击或键盘激活能回到原消息。
 - 长内容 hover/focus 展开不越过 composer；流式回答期间展开状态不闪断。

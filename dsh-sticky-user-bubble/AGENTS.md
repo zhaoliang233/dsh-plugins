@@ -2,7 +2,7 @@
 
 ## 边界
 
-纯客户端 DSH 插件。功能全在浏览器侧；Host 半体不提供业务能力，只做 DSH 版本门（从 CLI entry 定位 `@deepseek-ai/dsh` package.json，范围外保持 inert），不能添加路由、改写会话、改写 Workspace 或持久化任何数据。客户端只注册 `shell.overlay` 的新增 entry，不替换核心会话视图、`conversation.session`、消息 renderer 或现有 overlay occupant。
+纯客户端 DSH 插件。功能全在浏览器侧；Host 半体不提供业务能力，只做 DSH 版本门（从 CLI entry 定位 `@deepseek-ai/dsh` package.json，范围外保持 inert），不能添加路由、改写会话或改写 Workspace。唯一的持久化是浏览器 `localStorage` 里的启用偏好（Host 侧不落盘）。客户端注册 `shell.overlay` 的新增 entry 与设置 → 通用的一行开关，不替换核心会话视图、`conversation.session`、消息 renderer 或现有 overlay occupant。
 
 正式包名与 Slot ID 都是 `dsh-sticky-user-bubble`；早期动态原型 `sticky-1` 仅用于演示，不是正式包的依赖。
 
@@ -10,12 +10,20 @@
 
 ## Client 服务与 Slot
 
-- `inject: ['slots', 'sessions', 'uiConversation']` 是客户端插件对象的硬依赖声明。
+- `inject: ['slots', 'sessions', 'uiConversation', 'locale']` 是客户端插件对象的硬依赖声明；`locale` 只用于设置行文案。`package.json#dsh.client.inject` 因此列 locale、chat 与 settings-general 三个包。
 - UI 注册：`ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'dsh-sticky-user-bubble', order: 0 }, ...))`。
 - `shell.overlay` 是 root-scoped frame-wide additive layer；插件自己的 layer/host 保持 `pointer-events: none`，只有当前固定气泡用 `pointer-events: auto`，不会阻塞会话其余区域。
 - root Slot 只有 `useSessions`，没有 `useSession`：组件用 `useSessions(currentSessionIdOf)` 取当前会话 id，再经 `ctx.sessions.binding(currentId).session` 读生命周期快照、经 `ctx.uiConversation.binding(currentId).target('chat')` 读 Chat 目标；两个 observable 都经稳定闭包包装后无条件调用 `React.useSyncExternalStore`。
 - **当前会话 id 的取法是跨 alpha 的双路径**（`currentSessionIdOf`）：`0.1.6-alpha.1` 的 `SessionListState` 有 `current: SessionId | undefined`；`0.1.6-alpha.2` 删掉了它（连同 `currentAddress`），导航改由视图持有关系表达，壳层自己的取法是 `Object.values(state.byId).find(session => (session.retainedBy.mainView ?? 0) > 0)?.id`（`dsh-client-ui-layout` 的 `DocumentTitle`、`dsh-client-ui-cordis` 的当前会话行、`dsh-client-ui-settings-general` 都这么写）。插件按 `current` → `retainedBy.mainView` 的顺序解析，两者都取不到时返回 `undefined`、组件保持 inert。**别再写回单一来源**：alpha.2 上只会得到 `undefined`，表现为状态永远停在 `inactive-snapshot`、气泡一次都不显示（本轮实测踩到）。
 - `package.json#dsh.client.inject` 必须包含 `@deepseek-ai/dsh-client-ui-chat`，确保 Chat target/node definitions 与当前 bundle 一起可用。
+
+## 偏好与设置行（0.7.0）
+
+- 开关落在设置 → 通用：`settings.general.item`（list / root）注册 `id: dsh-sticky-user-bubble/preference`、`order: 120`、`locale: dsh-sticky-user-bubble`。插件行一律 ≥ 100（内置 current-version 已是 100，auto-load-history 占 110），不要插进内置行之间。
+- 控件是官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`（36×20、`aria-checked` 驱动配色）；行样式复刻通用行 `.dshsub_row/rowText/title/desc`，`<style>` 打 `data-plugin` 与 `data-plugin-css` 并随 `ctx.effect` 卸载。插件不写控件样式。
+- 偏好键 `localStorage['dsh-sticky-user-bubble.enabled']`，默认 `true`；只有显式 `false`/`off`/`0` 才关闭，未知值回落默认。`storage` 事件让多标签页同步；localStorage 不可用或写入被拒时保留内存值，刷新回到默认。
+- **关闭语义是「零副作用」**：`shell.overlay` entry 返回 `null`（layer/host 不渲染），测量 effect 直接返回，不绑定 Session/Chat，也不注册 scroll、ResizeObserver、MutationObserver、字体与窗口监听；重新打开后按当前滚动位置恢复。
+- 设置行依赖 `settings.general.item` 声明与 `locale` 服务：二者缺失时该行静默不出现（注册回调不触发、不报错），功能仍按默认开启运行——升级时与其它 slot 一起复核。
 
 ## 快照与消息归组
 
@@ -91,6 +99,8 @@ clone 的 hover/focus 意图存在 effect 级 `cloneStateRef.current`（`{ updat
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。静态契约复核：`[data-conversation-scroll]`、`[data-chat-flow]`、`data-chat-anchor-key`、`data-chat-flow-key`/`-kind`、`[data-composer-seat]`、`shell.overlay`、`uiConversation`、`retainedBy` 仍在；`data-ref-chip` 仍由 `dsh-web-frontend` 产物提供。**未重跑六项几何量测**（需要长会话真机，按 rc.1 先例带此覆盖缺口声明）。该版本新增的会话面板（`[data-session-panel]`）已按「会话面板让位」适配并在隔离宿主实测（1512/1180/900 三档视口）。单测 30/30、打包 8 文件全过。
 
+**`0.7.0`（2026-12-01，同线功能新增）**：新增设置 → 通用总开关。静态契约复核（`0.2.3-alpha.2`）：`settings.general.item`（list/root）与通用分区渲染、官方 `Switch`、`locale.register`、`storage` 事件均可用；设置行 order 120 排在 current-version(100) 之后，且不与 auto-load-history(110) 冲突。单测 34/34、`pack:check` 通过。隔离 DSH 0.2.3-alpha.2 宿主 + 无头 Chrome 实测：启动图含本包与 locale/settings-general 依赖，默认开启时 layer/host 与带 `data-plugin` 的样式存在、0 控制台报错；`localStorage` 置 `false` 后重载 layer/host 消失、样式保留，置回 `true` 后恢复。设置行本身要登录后才会出现，其点击验收留待用户重启后执行。
+
 范围 DSH `>=0.2.3-alpha.2 <0.2.4`，其中 `0.2.3-alpha.2` 已做静态契约核对（几何量测未重跑）。它已在 `VERIFIED_DSH_VERSIONS` 清单里，运行时不再打「未逐条核对」的警告。**视觉观感仍需实机确认**。同线后续版本可带警告运行，但客户端必须继续通过 Session/Chat snapshot、Slot、核心 DOM 标记和几何自检；跨到 `0.2.3` 前必须重新读取源码和实时契约。Host 版本门、installer 与 manifest 必须同步该范围；`package.json#engines.dsh` 与同一 range 同源，`test/manifest.test.js` 有同源断言守卫（range 反推发布线与下界、`install.sh` 的五个常量、`install.sh` 验证清单逐字断言）。版本门从 `DSH_RELEASE_LINE` / `DSH_RELEASE_FLOOR` / `PRERELEASE_CHANNELS` 派生，`install.sh` 有一份含 `prerelease_rank()` 的等价 shell 版——下界是 prerelease 时，同线内更低 channel 或更小序列号必须靠 channel 优先级比较挡住，旧的 `channel !== 'alpha' || seq >= N` 写法只表达「下界是 alpha」，换界后会静默放行。
 
 **当前 DOM 的三条结构事实**（核对 flow 结构时要连这条一起看）：
@@ -120,6 +130,8 @@ clone 的 hover/focus 意图存在 effect 级 `cloneStateRef.current`（`{ updat
 - 让位距离与展开上限都按折叠高度和下一个 durable 行的位置推算：按「让位」的排除规则，pending submission echo 与 pending steering 不会成为「下一个卡片」，它们短暂经过顶部时仍可能被副本遮挡。展开窗口只剩 `gap` 级空间时 hover 不再展开（避免退化成极窄的内部滚动窗口）；要读全文时向上滚一点让卡片离开即可恢复。
 - 会话面板让位依赖 `[data-session-panel]` 与 `data-session-panel` 属性值：DSH 改名/改结构时退回旧行为（副本仍会盖住面板），升级核对时要重新确认。面板之外的内容层浮层不在让位范围内。
 - **当前会话的解析必须两条路都留着**：只有 `current` 时 alpha.2 会全盘失效（状态停在 `inactive-snapshot`），只有 `mainView` 时旧版失效。升级后先确认 `SessionListState` 的字段（`ids`/`byId`/`phase`/`subagentsByParent`）、`SessionSummary.retainedBy` 仍由 `retainInfo` 投影，以及 `mainView` 仍是主视图的 source 名。
+- 设置行依赖 `settings.general.item`（`dsh-client-ui-settings-general`）与 `locale` 服务：DSH 删掉该 slot、改 scope 或不再渲染通用分区时，开关静默不出现，功能仍按默认开启运行；升级时与 Session/Chat 契约一起复核。
+- 偏好存于 `localStorage`：被浏览器禁用（隐私模式、站点数据拦截）或写入被拒时只在当前页面生命周期内生效，刷新回到默认开启；跨标签同步也依赖 `storage` 事件。
 - DSH 升级后必须重新确认 `uiConversation` 的 Chat target、ChatSnapshot 节点结构、row marker、`data-time-hover-root`（如仍存在）、专用 bubble marker、`data-composer-seat`、root display/writing-mode、computed style、line rect 和 Slot contract，再声明兼容。
 
 ## 发布与安装路线
@@ -136,6 +148,8 @@ npm run publish:check
 安装后检查 `dsh web --dump-config` 的 bundle graph 是否包含 `dsh-sticky-user-bubble`。Host 入口或 profile/package 组成改变需要用户在 Warp 中重启 `dsh web`；客户端 bundle 改变后刷新页面，除非已确认 client-plugin watcher 正在运行。
 
 GUI 验证覆盖：顶部初始隐藏、下滚/上滚切换、点击/键盘跳回原消息、原气泡（含底部内边距与圆角）完全离开可视区后才出现副本、让位时保留消息间距且新卡片不被遮挡、长内容 hover/focus 展开的高度上限随下一个卡片收紧（超出部分内部滚动、空间过小时保持三行）、展开高度不越过 composer（输入卡片与底部状态栏保持可见）、流式回答/工具调用持续更新时展开状态不闪断、三行 ellipsis 与第四行完全隐藏、不同 font-size/line-height/padding/border、透明/渐变/小圆角、固定 height/min-height、主题与字体变化、窄屏、会话和 Chat/trajectory 切换、历史 prepend、含 `@` 引用 chip 的用户消息、unsupported layout fail closed，以及 clone 内部控件不可触发且不阻塞 composer。
+
+**设置开关验证（刷新页面后）**：设置 → 通用最下方出现「吸顶用户气泡」；关闭后 `[data-dsh-sticky-user-bubble-layer]`/`host` 从 DOM 消失、`[data-conversation-scroll]` 上不再有插件注册的 scroll 监听，滚动不出现副本；刷新后仍为关闭；重新打开后按当前滚动位置恢复；另一个标签页切换后本页跟随。
 
 **会话面板让位实测（2026-11-26，`0.6.0`，隔离 DSH 0.2.3-alpha.2 宿主 + 无头 Chrome 158，真实长会话 469 行）**：
 

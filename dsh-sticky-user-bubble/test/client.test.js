@@ -564,21 +564,34 @@ function mountSticky(dom, text = 'hello from the user', options = {}) {
     }
   }
   const slots = {
-    inject(_name, callback) { callback() },
-    register(_options, entry) {
-      component.value = entry
+    inject(name, callback) {
+      if (name === 'shell.overlay') callback()
+    },
+    register(options, entry) {
+      if (options.name === 'shell.overlay') component.value = entry
       return () => {}
     }
   }
-  const plugin = definition.factory(() => runtime.React)
-  const context = { slots, sessions }
+  const plugin = definition.factory((specifier) => {
+    if (specifier === 'react') return runtime.React
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+    throw new Error(`unexpected require: ${specifier}`)
+  })
+  const context = { slots, sessions, locale: { register() { return () => {} } }, effect: (factory) => factory() }
   if (uiConversation !== undefined) context.uiConversation = uiConversation
   plugin.apply(context)
-  const rendered = runtime.render(component.value, {
+  const props = {
     useSessions(selector) { return selector(options.sessionList ?? { current: 'session-a' }) }
-  })
-  rendered.tree.props.ref.current = dom.overlay
-  rendered.tree.children[0].props.ref.current = dom.host
+  }
+  if (options.enabled !== undefined) {
+    props.getEnabled = () => options.enabled
+    props.subscribeEnabled = () => () => {}
+  }
+  const rendered = runtime.render(component.value, props)
+  if (rendered.tree !== null) {
+    rendered.tree.props.ref.current = dom.overlay
+    rendered.tree.children[0].props.ref.current = dom.host
+  }
   const cleanups = rendered.effects.map((factory) => factory()).filter((value) => typeof value === 'function')
   dom.flushFrames()
   return {
@@ -590,35 +603,211 @@ function mountSticky(dom, text = 'hello from the user', options = {}) {
   }
 }
 
-test('registers one additive shell overlay with the required services', () => {
+test('registers the shell overlay and a General-settings switch row', () => {
   const React = { createElement() {} }
-  const component = { React }
   const registrations = []
   const slots = {
     inject(name, callback) {
-      assert.equal(name, 'shell.overlay')
-      registrations.push(callback())
+      registrations.push({ name, registration: callback() })
     },
     register(options, entry) {
       registrations.push({ options, entry })
-      return () => {}
+      return { options, entry }
     }
   }
   const sessions = { binding() { return undefined } }
+  const effect = (factory) => factory()
+  const locale = {
+    registered: [],
+    register(namespace, dictionaries) {
+      this.registered.push({ namespace, dictionaries })
+      return () => {}
+    }
+  }
   const plugin = definition.factory((specifier) => {
-    assert.equal(specifier, 'react')
-    return React
+    if (specifier === 'react') return React
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+    throw new Error(`unexpected require: ${specifier}`)
   })
 
-  plugin.apply({ slots, sessions })
+  plugin.apply({ slots, sessions, locale, effect })
 
-  assert.deepEqual(plugin.inject, ['slots', 'sessions', 'uiConversation'])
-  assert.deepEqual(registrations[0].options, {
-    name: 'shell.overlay',
-    id: 'dsh-sticky-user-bubble',
-    order: 0
+  assert.deepEqual(plugin.inject, ['slots', 'sessions', 'uiConversation', 'locale'])
+  const overlay = registrations.find((record) => record.options?.name === 'shell.overlay')
+  assert.equal(overlay.options.id, 'dsh-sticky-user-bubble')
+  assert.equal(overlay.options.order, 0)
+  assert.equal(typeof overlay.options.inject, 'function')
+  assert.deepEqual(Object.keys(overlay.options.inject()).sort(), ['getEnabled', 'subscribeEnabled'])
+  assert.equal(typeof overlay.entry, 'function')
+
+  const row = registrations.find((record) => record.options?.name === 'settings.general.item')
+  assert.equal(row.options.id, 'dsh-sticky-user-bubble/preference')
+  assert.ok(row.options.order >= 100, 'plugin rows follow every shipped General row')
+  assert.equal(row.options.order, 120)
+  assert.equal(row.options.locale, 'dsh-sticky-user-bubble')
+  const face = row.options.inject()
+  assert.equal(face.getEnabled(), true, 'an absent stored value leaves pinning on')
+  assert.equal(typeof face.subscribeEnabled, 'function')
+  assert.equal(typeof face.setEnabled, 'function')
+  assert.equal(typeof row.entry, 'function')
+  assert.equal(locale.registered.length, 1)
+  assert.equal(locale.registered[0].namespace, 'dsh-sticky-user-bubble')
+  assert.equal(locale.registered[0].dictionaries.zh['row.title'], '吸顶用户气泡')
+})
+
+test('persists the preference locally and only an explicit off value disables pinning', () => {
+  const plugin = definition.factory((specifier) => {
+    if (specifier === 'react') return { createElement() {} }
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+    throw new Error(`unexpected require: ${specifier}`)
   })
-  assert.equal(typeof registrations[0].entry, 'function')
+  const { DEFAULT_ENABLED, STORAGE_KEY, createPreferenceStore, parseStoredEnabled } = plugin.__test
+  assert.equal(DEFAULT_ENABLED, true)
+  assert.equal(STORAGE_KEY, 'dsh-sticky-user-bubble.enabled')
+  assert.equal(parseStoredEnabled(null), true)
+  assert.equal(parseStoredEnabled('garbage'), true)
+  for (const raw of ['false', 'off', '0', ' FALSE ']) assert.equal(parseStoredEnabled(raw), false)
+  for (const raw of ['true', 'on', '1']) assert.equal(parseStoredEnabled(raw), true)
+
+  const values = new Map()
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null },
+    setItem(key, value) { values.set(key, String(value)) }
+  }
+  const store = createPreferenceStore(storage)
+  assert.equal(store.get(), true)
+  let notifications = 0
+  const unsubscribe = store.subscribe(() => { notifications += 1 })
+  store.set(false)
+  assert.equal(store.get(), false)
+  assert.equal(values.get(STORAGE_KEY), 'false')
+  assert.equal(notifications, 1)
+  store.set(false)
+  assert.equal(notifications, 1, 'writing the same value must not publish')
+  values.set(STORAGE_KEY, 'true')
+  store.reload()
+  assert.equal(store.get(), true)
+  assert.equal(notifications, 2)
+  unsubscribe()
+  store.set(false)
+  assert.equal(notifications, 2)
+
+  const denied = {
+    getItem() { throw new Error('denied') },
+    setItem() { throw new Error('denied') }
+  }
+  const fallback = createPreferenceStore(denied)
+  assert.equal(fallback.get(), true)
+  fallback.set(false)
+  assert.equal(fallback.get(), false, 'denied storage keeps the in-memory value')
+})
+
+test('the General-settings row toggles the preference through the shipped Switch', () => {
+  const runtime = createReactRuntime()
+  const Switch = () => null
+  const records = []
+  const plugin = definition.factory((specifier) => {
+    if (specifier === 'react') return runtime.React
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch }
+    throw new Error(`unexpected require: ${specifier}`)
+  })
+  plugin.apply({
+    slots: {
+      inject(name, callback) {
+        if (name === 'settings.general.item') records.push({ name, registration: callback() })
+      },
+      register(options, entry) {
+        records.push({ options, entry })
+        return { options, entry }
+      }
+    },
+    sessions: { binding() { return undefined } },
+    locale: { register() { return () => {} } }, effect: (factory) => factory()
+  })
+  const row = records.find((record) => record.options?.name === 'settings.general.item')
+  const writes = []
+  const rendered = runtime.render(row.entry, {
+    getEnabled: () => false,
+    subscribeEnabled: () => () => {},
+    setEnabled: (value) => { writes.push(value) },
+    t: (key) => `t:${key}`
+  })
+  assert.equal(rendered.tree.props['data-dsh-sticky-user-bubble-row'], '')
+  assert.equal(rendered.tree.children[0].children[0].children[0], 't:row.title')
+  assert.equal(rendered.tree.children[0].children[1].children[0], 't:row.description')
+  const control = rendered.tree.children[1]
+  assert.equal(control.type, Switch)
+  assert.equal(control.props.checked, false)
+  assert.equal(control.props.label, 't:row.switch')
+  control.props.onChange(true)
+  assert.deepEqual(writes, [true])
+})
+
+test('installs the settings row stylesheet with a plugin tag', () => {
+  const previousDocument = globalThis.document
+  const head = {
+    children: [],
+    appendChild(node) {
+      this.children.push(node)
+      node.parentNode = this
+    },
+    removeChild(node) {
+      this.children = this.children.filter((child) => child !== node)
+    }
+  }
+  const created = []
+  const doc = {
+    head,
+    createElement(tagName) {
+      const node = {
+        tagName: tagName.toUpperCase(),
+        attributes: {},
+        textContent: '',
+        parentNode: null,
+        setAttribute(name, value) { this.attributes[name] = String(value) }
+      }
+      created.push(node)
+      return node
+    },
+    querySelector() { return null }
+  }
+  globalThis.document = doc
+  try {
+    const React = { createElement() {} }
+    const plugin = definition.factory((specifier) => {
+      if (specifier === 'react') return React
+      if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+      throw new Error(`unexpected require: ${specifier}`)
+    })
+    plugin.apply({
+      slots: { inject() {}, register() { return () => {} } },
+      sessions: { binding() { return undefined } },
+      locale: { register() { return () => {} } }, effect: (factory) => factory()
+    })
+    assert.equal(created.length, 1)
+    assert.equal(created[0].attributes['data-plugin'], 'dsh-sticky-user-bubble')
+    assert.equal(created[0].attributes['data-plugin-css'], 'dsh-sticky-user-bubble/StickyUserBubbleRow.css')
+    assert.ok(created[0].textContent.includes('.dshsub_row'))
+    assert.equal(head.children.length, 1)
+  } finally {
+    globalThis.document = previousDocument
+  }
+})
+
+test('turns the overlay and its measurement off entirely when disabled', () => {
+  const dom = createBrowserDom()
+  const restore = installBrowserGlobals(dom)
+  let mounted
+  try {
+    mounted = mountSticky(dom, 'hello from the user', { currentChat: true, enabled: false })
+    assert.equal(mounted.rendered.tree, null)
+    assert.equal(dom.host.firstChild, undefined)
+    assert.equal(dom.host.getAttribute('data-dsh-sticky-user-bubble-state'), null)
+    assert.equal((dom.scroll.listeners.get('scroll') ?? []).length, 0, 'disabled means no scroll listener')
+  } finally {
+    mounted?.cleanup()
+    restore()
+  }
 })
 
 test('uses the 0.1.6-alpha.1 Chat target and finds a bubble without the legacy hover root', () => {
@@ -755,19 +944,19 @@ test('pins, expands, and navigates a native content-box bubble', () => {
     const registrations = []
     const slots = {
       inject(name, callback) {
-        assert.equal(name, 'shell.overlay')
-        registrations.push(callback())
+        if (name === 'shell.overlay') registrations.push(callback())
       },
-      register(options, entry) {
+      register(_options, entry) {
         component.value = entry
         return () => { component.disposed = true }
       }
     }
     const plugin = definition.factory((specifier) => {
-      assert.equal(specifier, 'react')
-      return runtime.React
+      if (specifier === 'react') return runtime.React
+      if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+      throw new Error(`unexpected require: ${specifier}`)
     })
-    plugin.apply({ slots, sessions })
+    plugin.apply({ slots, sessions, locale: { register() { return () => {} } }, effect: (factory) => factory() })
 
     const rendered = runtime.render(component.value, {
       useSessions(selector) {
@@ -1454,14 +1643,20 @@ test('fails closed for a stale snapshot and never binds a missing session', () =
   const sessions = { binding() { throw new Error('must not be called') } }
   const registrations = []
   const slots = {
-    inject(_name, callback) { registrations.push(callback()) },
+    inject(name, callback) {
+      if (name === 'shell.overlay') registrations.push(callback())
+    },
     register(_options, entry) {
       component.value = entry
       return () => {}
     }
   }
-  const plugin = definition.factory(() => runtime.React)
-  plugin.apply({ slots, sessions })
+  const plugin = definition.factory((specifier) => {
+    if (specifier === 'react') return runtime.React
+    if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
+    throw new Error(`unexpected require: ${specifier}`)
+  })
+  plugin.apply({ slots, sessions, locale: { register() { return () => {} } }, effect: (factory) => factory() })
   const rendered = runtime.render(component.value, {
     useSessions(selector) { return selector({ current: undefined }) }
   })
