@@ -41,7 +41,7 @@ Windows 上 `bash` 解析不到 `dsh` 时也用 `--dsh` 显式给 `@deepseek-ai/
 
 | 文件 | 说明 |
 |---|---|
-| `icons.json` | 机器可读快照。`generatedBy / dsh.version / source.asset / source.sha1` 记录它是从哪个 DSH 构建提取的；`icons[]` 每项含 `name`、`tier`、`canvasSize`、`viewBox`、`keywords`、`usedBy`、`usedByPlugins`、`svg`；`nonIcons[]` 是同一模块导出的非图标成员；`workspace` 记录生成时工作区插件有无取到不存在的成员。 |
+| `icons.json` | 机器可读快照。`generatedBy / dsh.version / source.asset / source.kind / source.sha1` 记录它是从哪个 DSH 构建、哪种产物形态提取的；`icons[]` 每项含 `name`、`tier`、`canvasSize`、`viewBox`、`keywords`、`usedBy`、`usedByPlugins`、`svg`；`nonIcons[]` 是同一模块导出的非图标成员；`workspace` 记录生成时工作区插件有无取到不存在的成员。 |
 | `preview.html` | 自包含预览页（数据内嵌，无 fetch，可直接 `file://` 打开）。搜索（名字/中文关键词/使用方，多词=同时包含）、档位筛选、16/24/32/48px 真实尺寸切换、深浅背景、点击复制图标名。 |
 | `build.js` | 提取 + 生成。详见文件头注释。 |
 | `check.js` | 漂移检查，可当 CI 用。 |
@@ -62,9 +62,11 @@ Windows 上 `bash` 解析不到 `dsh` 时也用 `--dsh` 显式给 `@deepseek-ai/
 
 ## 选图标时的三条硬事实
 
-1. **能 require 到的就是全部。** 图标来自浏览器侧 `__ModuleLoader__` seed 里的
-   `@deepseek-ai/dsh-client-ui-primitives` 冻结导出对象（在 `dsh-web-frontend/dist/assets/index-*.js` 里）。
-   没被打进这个对象的图标，`require` 回来是 `undefined`，组件会静默渲染成空白——所以选图标必须先在本工具里查到名字。
+1. **能 require 到的就是全部。** 图标来自浏览器侧 `@deepseek-ai/dsh-client-ui-primitives`
+   的模块导出对象。`0.2.3-alpha.3` 起 primitives 是 `immediately` 动态插件包，产物是包内
+   `lib/client.js`；更早的版本静态链接进壳层 `dsh-web-frontend/dist/assets/index-*.js` 的
+   `__ModuleLoader__` seed。`build.js` 两种形态都支持（优先动态包，找不到再回退壳层）。
+   没进这个导出对象的图标，`require` 回来是 `undefined`，组件会静默渲染成空白——所以选图标必须先在本工具里查到名字。
 2. **档位看名字后缀，而命名法换过一次**：`0.1.6` 是数字档位（`IconXxx14`/`IconXxx16`/`IconXxx20`），
    `0.1.7` 换成档位词（`IconXxxOutlineMedium` / `IconXxxOutlineRegular` 等）。同一行里的图标必须同档，
    否则视觉大小不一致（实测过 12×12 vs 5×8 的搭配）。**数字名的图标在 0.1.7 构建里已经不存在**，

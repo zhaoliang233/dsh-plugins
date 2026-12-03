@@ -51,7 +51,8 @@ function createFakeCtx() {
 const VERSION_MATRIX = [
   { version: '0.2.3-alpha.2', supported: true, verified: true },
   { version: '0.2.3-alpha.2+build.1', supported: true, verified: true, normalized: '0.2.3-alpha.2' },
-  { version: '0.2.3-alpha.3', supported: true, verified: false },
+  { version: '0.2.3-alpha.3', supported: true, verified: true },
+  { version: '0.2.3-alpha.4', supported: true, verified: false },
   { version: '0.2.3-beta.1', supported: true, verified: false },
   { version: '0.2.3-rc.1', supported: true, verified: false },
   { version: '0.2.3', supported: true, verified: false },
@@ -64,8 +65,8 @@ const VERSION_MATRIX = [
   { version: '', supported: false, verified: false }
 ]
 
-test('classifyDshVersion：13 档矩阵——只看版本号形状，不猜“看起来差不多”的版本', () => {
-  assert.equal(VERSION_MATRIX.length, 13, '矩阵必须恰好 13 档')
+test('classifyDshVersion：14 档矩阵——只看版本号形状，不猜“看起来差不多”的版本', () => {
+  assert.equal(VERSION_MATRIX.length, 14, '矩阵必须恰好 14 档')
   for (const row of VERSION_MATRIX) {
     const result = classifyDshVersion(row.version)
     assert.equal(result.supported, row.supported, `${String(row.version)}：supported 判定不符`)
@@ -142,7 +143,7 @@ test('范围内已核对版本：装配且不告警', async () => {
 })
 
 test('范围内未核对版本：继续运行但必须告警（能力探测仍是权威判定）', async () => {
-  for (const version of ['0.2.3', '0.2.3-alpha.3']) {
+  for (const version of ['0.2.3', '0.2.3-alpha.4']) {
     const { ctx, state } = createFakeCtx()
     await applyForVersion(ctx, version)
     assert.deepEqual(state.injected, [['configEditor', 'webServer']], `${version}：同线未核对版本必须继续运行`)
@@ -189,5 +190,5 @@ test('DSH_COMPATIBILITY_RANGE / 清单常量与声明的一致（四处同源的
   assert.equal(DSH_COMPATIBILITY_RANGE, '>=0.2.3-alpha.2 <0.2.4')
   assert.equal(DSH_RELEASE_LINE, '0.2.3')
   assert.deepEqual(DSH_RELEASE_FLOOR, { channel: 'alpha', sequence: 2 })
-  assert.deepEqual(VERIFIED_DSH_VERSIONS, ['0.2.3-alpha.2'])
+  assert.deepEqual(VERIFIED_DSH_VERSIONS, ['0.2.3-alpha.2', '0.2.3-alpha.3'])
 })

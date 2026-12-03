@@ -150,6 +150,13 @@ test('设置分区 order 不低于 100（插件项排在 DSH 自带项之后）'
   assert.ok(Number(matched[1]) >= 100)
 })
 
+test('设置分区图标走官方 settings.section.icon 槽', () => {
+  assert.match(clientText, /name: 'settings\.section\.icon'/u)
+  assert.match(clientText, /IconSlidersTwoOutline/u)
+  // 图标缺失时不注册图标槽，壳层继续画齿轮
+  assert.match(clientText, /typeof SectionIcon === 'function'/u)
+})
+
 test('宿主入口导出 name/apply，且不把可选服务放进顶层 inject', async () => {
   const host = await import(new URL('lib/index.js', root))
   assert.equal(host.name, 'dsh-default-tuner')

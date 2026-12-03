@@ -22,8 +22,8 @@ import {
 
 test('版本门：线内通过、线外拒绝，0.2.3-alpha.2 列入逐版本验证清单', () => {
   assert.deepEqual(classifyDshVersion('0.2.3-alpha.2'), { supported: true, verified: true, normalized: '0.2.3-alpha.2' })
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').supported, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, false, '同线内未逐条核对的版本只带警告运行')
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false, '同线内未逐条核对的版本只带警告运行')
   assert.equal(classifyDshVersion('0.2.3-alpha.1').supported, false, '下界是 alpha.2')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true)
   assert.equal(classifyDshVersion('0.2.3').supported, true)

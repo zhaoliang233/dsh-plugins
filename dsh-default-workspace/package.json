@@ -35,7 +35,10 @@
     "policy": "compatible-release-line",
     "package": "@deepseek-ai/dsh",
     "range": ">=0.2.3-alpha.2 <0.2.4",
-    "verifiedVersions": ["0.2.3-alpha.2"],
+    "verifiedVersions": [
+      "0.2.3-alpha.2",
+      "0.2.3-alpha.3"
+    ],
     "futureVersionsRequireCapabilityChecks": true
   },
   "files": [

@@ -46,7 +46,7 @@ dsh plugin --profile web remove dsh-sticky-user-bubble     # 卸载
 
 ## 工作区工具（非插件）
 
-`tools/dsh-icons/`：从已安装 DSH 提取**内置图标全集**（名字/字重档位/画布/SVG 源码/谁在用）→ 可 diff 快照 `icons.json` + 可交互预览页 `preview.html`；`check.js` 在 DSH 升级后核对漂移，并拦下“插件 require 了不存在的图标”。详见 `tools/dsh-icons/README.md`。
+`tools/dsh-icons/`：从已安装 DSH 提取**内置图标全集**（名字/字重档位/画布/SVG 源码/谁在用）→ 可 diff 快照 `icons.json` + 可交互预览页 `preview.html`；`check.js` 在 DSH 升级后核对漂移，并拦下“插件 require 了不存在的图标”。图标来源从壳层静态 seed 改为 primitives 自己的动态 client bundle（`0.2.3-alpha.3` 起），工具两种形态都支持。详见 `tools/dsh-icons/README.md`。
 
 ```bash
 node tools/dsh-icons/build.js            # DSH 升/降级后重新提取
@@ -55,7 +55,7 @@ open tools/dsh-icons/preview.html        # 选图标：搜索/字重档位/真�
 node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设置页导航图标补丁的几何（无需真实 GUI，六项 checks 全过才退出 0）
 ```
 
-**选或换图标前先在预览页确认名字存在**：图标来自浏览器侧 `__ModuleLoader__` seed 的 `dsh-client-ui-primitives` 冻结导出对象，没被打进去的名字 `require` 回来是 `undefined`，组件会静默渲染成空白。**0.1.7 把旧的数字档位（`IconXxx14`/`16`/`20`）换成了字重档位 `…Medium`（描边 1.3）/`…Regular`（描边 1），同一行里的图标必须同字重档位**；换图标的取值处写候选链兜底（`iconOf()`），别直接解构。设置页分区图标有两条路：**0.2.2-alpha.3 起壳层提供 `settings.section.icon`（list/root/inline，未知 id 仍回落齿轮）**；现有四个插件为兼容 alpha.2 仍走 DOM 补丁，补丁必须同时隐藏旧结构的直接 `svg` 与 alpha.3 的 `>span[aria-hidden=true]` 包装层及内部 svg（只认 `>svg` 会漏掉，表现为「自定义图标 + 齿轮」两个）。现成实现、关键事实与离线几何验证见该工具 README。
+**选或换图标前先在预览页确认名字存在**：图标来自浏览器侧 `dsh-client-ui-primitives` 的模块导出对象（`0.2.3-alpha.3` 起是它自己的动态 client bundle `lib/client.js`，更早是壳层 `__ModuleLoader__` seed 的冻结对象），没被打进去的名字 `require` 回来是 `undefined`，组件会静默渲染成空白。**0.1.7 把旧的数字档位（`IconXxx14`/`16`/`20`）换成了字重档位 `…Medium`（描边 1.3）/`…Regular`（描边 1），同一行里的图标必须同字重档位**；换图标的取值处写候选链兜底（`iconOf()`），别直接解构。设置页分区图标有两条路：**0.2.2-alpha.3 起壳层提供 `settings.section.icon`（list/root/inline，未知 id 仍回落齿轮）**；现有四个插件为兼容 alpha.2 仍走 DOM 补丁，补丁必须同时隐藏旧结构的直接 `svg` 与 alpha.3 的 `>span[aria-hidden=true]` 包装层及内部 svg（只认 `>svg` 会漏掉，表现为「自定义图标 + 齿轮」两个）。现成实现、关键事实与离线几何验证见该工具 README。
 
 ## 环境事实
 

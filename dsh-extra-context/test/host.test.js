@@ -100,8 +100,8 @@ test('版本门只放行已核对的 0.2.3 兼容线', () => {
   assert.deepEqual(classifyDshVersion('0.2.3-alpha.2'), { supported: true, verified: true, normalized: '0.2.3-alpha.2' })
   // 当前部署实际运行的版本：必须落在"已逐版本核对"清单里，
   // 否则每次启动都退化成"同线未验证"告警，等于没核对。
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').supported, true, '同线更高 alpha 可运行')
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, false, '但不得自称已核对')
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true, '同线更高 alpha 可运行')
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false, '但不得自称已核对')
   assert.equal(classifyDshVersion('0.2.3-alpha.10').supported, true, '序列号按数值比较，不是字典序')
   assert.equal(classifyDshVersion('0.2.3-beta.1').supported, true, 'beta 档位高于 alpha 下界')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true, 'rc 档位高于 alpha 下界')
@@ -776,7 +776,7 @@ test('版本门 fail closed：不支持的版本必须完全 inert（不注册�
 
 test('版本门放行时：同线未验证版本继续运行但必须告警', async () => {
   const { ctx, state } = createFakeCtx()
-  await applyForVersion(ctx, '0.2.3-alpha.3', {})
+  await applyForVersion(ctx, '0.2.3-alpha.4', {})
   assert.notEqual(state.section, null, '同线未验证版本必须继续运行')
   assert.equal(state.warnings.some((w) => w.includes('not individually verified')), true, '必须留下未验证告警')
 

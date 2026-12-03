@@ -23,6 +23,11 @@ window.__ModuleLoader__.load({
     }
     /** 折叠指示三角：与 DSH 自带折叠行同一个图标。 */
     const DisclosureIcon = exportOf('IconTriangleRightFillMedium', 'IconTriangleRightFillRegular', 'IconTriangleRightFill')
+    /**
+     * 设置导航图标：滑块表示「调整/覆盖默认值」。
+     * 取不到官方图标时不注册图标槽，继续由壳层画齿轮，避免出现空白图标。
+     */
+    const SectionIcon = exportOf('IconSlidersTwoOutlineMedium', 'IconSlidersTwoOutlineRegular')
     /** 官方控件；缺失时退化成原生元素，页面仍可用。 */
     const Button = exportOf('Button') ?? 'button'
     const Input = exportOf('Input') ?? 'input'
@@ -40,6 +45,13 @@ window.__ModuleLoader__.load({
      */
     const SECTION_ORDER = 120
     const PLUGIN_ID = 'dsh-default-tuner'
+
+    /** 与分区同 id 注册到官方 `settings.section.icon` 槽。 */
+    function DefaultTunerSectionIcon(props) {
+      const size = typeof props?.size === 'number' ? props.size : 16
+      if (typeof SectionIcon !== 'function') return null
+      return React.createElement(SectionIcon, { size })
+    }
 
     /**
      * 自己注入的 `<style>` 必须打 `data-plugin` 标记：`dsh-client-modules` 会把
@@ -620,6 +632,13 @@ window.__ModuleLoader__.load({
         order: SECTION_ORDER,
         label: SECTION_LABEL
       }, Section))
+      if (typeof SectionIcon === 'function') {
+        ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+          name: 'settings.section.icon',
+          id: 'default-tuner',
+          order: SECTION_ORDER
+        }, DefaultTunerSectionIcon))
+      }
     }
 
     exports.inject = ['slots']

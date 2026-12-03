@@ -7,6 +7,7 @@
 - **跨到 `0.2.3` 发布线**：兼容线从 `>=0.2.2-alpha.2 <0.2.3` 整体换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`；`0.2.2` 及更早版本留在 `0.4.x`，范围外继续 inert。
 - **适配 0.2.3 的路由鉴权**：`connection.requestRejection()` 已删除；status / action 两个路由改为显式 `auth: 'required'`、不再注入 `connection`，鉴权由壳层在 handler 之前完成；插件保留同源、固定客户端头与 CSRF 令牌校验。
 - 契约复核：`configEditor`、`sessionTitle`、目标条目字段与 8 个官方默认值均未漂移；业务逻辑除路由守卫外未改。
+- **0.2.3-alpha.3 同线核对 + 分区图标**：把 `0.2.3-alpha.3` 加入逐版本验证清单；设置分区图标改为官方 `settings.section.icon` 槽的滑块图标（`IconSlidersTwoOutline*`，与「通用设置」的齿轮区分开），取不到图标时不注册、回退齿轮；单测 55/55。
 
 ## [0.4.0] - 2026-11-05
 

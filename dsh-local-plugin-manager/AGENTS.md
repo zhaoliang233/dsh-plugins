@@ -128,6 +128,8 @@ status/action 都显式声明 `auth: 'required'`，由壳层复用 trusted-host 
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`writePluginEnabled` / `removeBundle` / `dependencySpec`、`dsh-hmr` 的 `reconcileProfilePatches` 与 `PackageManifests`、`withFileLock` / `writeFileAtomic` 仍在；`settings.section` 与 `settings.section.icon` 槽仍在（官方插件页改由 `dsh-client-ui-plugin-manager` 承担，order 仍 15）。**路由适配**：0.2.3 删除 `connection.requestRejection()`，status/action 改为显式 `auth: 'required'` 且不再注入 `connection`，鉴权由壳层在 handler 前完成；插件保留 loopback/同源/固定头/CSRF。运行时依赖 `@deepseek-ai/dsh-atomic-write` 升到 `~0.2.3-alpha.2` 并同步 lockfile。单测 48/48、打包 10 文件全过；隔离宿主的开关/卸载链路列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`dsh-plugin-manager` 的 `installBundle`/`removeBundle`/`dependencySpec` 与 `dsh-hmr` 的 `reconcileProfilePatches`/`PackageManifests` 仍在；`dsh-atomic-write` 的 `withFileLock`/`writeFileAtomic` 仍在。`dsh-app-boot` 的 bundle 行包选择改动影响的是运行期加载哪份包，本插件读写的是 profile `package.json` 的 `link:` 依赖与 `dsh.profile.bundles`，不受该解析规则影响。隔离宿主「插件开发」列出 9 个 `link:` 插件。单测 48/48。**摘除→官方页装回的端到端未重跑**（L2，留待下一次联调）。
+
 逐版本逐项核对记录（`0.1.7-alpha.2` 起 6 轮，含三处新结构逐行核对与 45/24/20/47 项验收数据）见 [`docs/compat-log.md`](../docs/compat-log.md)。
 
 ## 验证

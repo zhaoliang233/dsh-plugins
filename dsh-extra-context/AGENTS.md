@@ -7,6 +7,8 @@
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线整体换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`dsh-system-prompt` 的 `section()`/`ScopedLayers`/`interpolate:false` 仍在（0.2.3 把后续 `system/message` 改为章节增量通知，注册与 `text` 实时求值语义不变）；`dsh-settings.configure({auto:false}, fiber)`、`describe()` 与 `configForms` 未变；`settings.section`/`settings.section.icon`/`settings.action` 槽仍在（导航图标六项几何在 0.2.3 壳层上全过）。**路由适配**：0.2.3 的 WebServer 路由默认 `auth: 'required'`，`connection.requestRejection()` 已删除；状态路由改为显式 `auth: 'required'`、不再注入 `connection`，鉴权由壳层在 handler 之前完成，插件保留同源 + 固定客户端头校验。离线闸门 77/77、图标网全绿；真机 GUI 复核列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`dsh-system-prompt` 的 `section()`/`ScopedLayers`/`interpolate:false` 与 `dsh-settings.configure`/`describe` 仍在；`dsh-client-store`、`dsh-client-ui-settings`、`dsh-client-ui-primitives`、`dsh-client-ui-dockkit` 的导出经逐包核对无删除；`settings.section`/`settings.section.icon`/`settings.action` 槽在隔离宿主正常渲染，导航图标六项几何全过。新增的 list 行根只影响 list slot 输出的父层，本插件的分段列表是自绘结构、未用 slot list。单测 81/81。
+
 **`0.2.2-rc.1`（2026-11-05，同线例行）**：`dsh-system-prompt` 只在 `SECTION_ORDERS` 新增 `TOOL_APPLY_PATCH`/`TOOL_SCHEDULE` 两个常量，`section()`/`ScopedLayers`/`interpolate:false`/`renderPrompt` 未变；`dsh-settings.configure()` 把 owner 归一成 `owner.ctx.fiber`（`Fiber` 构造时即 `parent.extend({ fiber: this })`，`fiber.ctx.fiber === fiber`，本包传 `ctx.fiber` 结果不变）；`settings.section.icon` 槽与 `span.navIcon[aria-hidden=true]` 包装层仍在，DOM 补丁照旧生效。隔离宿主实测：`/status` 200 `writable:true`、真实 DOM 里 `data-dec-nav-icon` + `--dec-nav-icon-mask`（16×16）成立、原 svg `display:none`、0 控制台报错。业务代码未改。
 
 逐版本逐契约面核对记录（`0.1.7-rc.2` 起 6 轮）见 [`docs/compat-log.md`](../docs/compat-log.md) 的 F1 等轮次；本插件的**当前**契约以下面「已核对的契约」表为准。

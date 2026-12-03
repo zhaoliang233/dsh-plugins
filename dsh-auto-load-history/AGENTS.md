@@ -53,6 +53,8 @@ slot 是**契约内**的公开路径；读 `uiWorkspace.selection`（persistent 
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线整体换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`loadThrough` / `loadOlder` / `hasMore` / `loadingOlder` / `consumeOlder` / `deferConsumption` / `historyLoadStatus` / `historyWasPartial` 与 `SessionSnapshot` 仍在；会话作用域 list slot `conversation.session.header.actions`（list/session）仍由 `dsh-client-ui-conversation` 声明并渲染；`settings.general.item` 与 `[data-conversation-scroll]` 未变。Host 半体仍是纯版本门（无路由、无 `requestRejection` 依赖）。单测 40/40、打包 8 文件全过。**未覆盖**：真机长会话的帧间隔与锚点实测（需要真实长会话）。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`dsh-api-session-controller` 的 `loadOlder`/`consumeOlder`/`loadThrough`/`historyLoadStatus`/`hasMore`/`prependWindow` 全仓探针命中数不变；`settings.general.item` 仍支持新增行（该版把内置行移进 group slot，不影响本插件这一行），隔离宿主里「会话历史」行正常渲染、样式表已注入、打开会话后没有「加载更早」。新增的 list 行根/Factory 根/hoc children 出口都是 `display:contents`，不改 `[data-conversation-scroll]` 与滚动几何。单测 40/40。
+
 ## 运行模型
 
 不轮询：状态机只在**会话快照发布**时前进一步（`session.subscribe`）。一次运行在飞时（自己的，或读者点的「加载更早」）只等待；Controller 在 `loadThrough` 期间把 `loadingOlder` 置真并持续发布快照，因此重入的 drive 会被 `loadingOlder === true` 挡掉，不会误记一次“停滞”（`pendingHead` 只在 `!loadingOlder` 时才结算）。

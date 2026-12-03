@@ -17,6 +17,8 @@
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`workspace/session-unarchiving` / `workspaceRegistry` / `sessionPersistence` / JSONL backend 与删除事务私有 ABI 仍在；`session-query` 的 `searchSessions` 仍在（0.2.3 组合另挂 `session-query-sqlite`，删除后的 reconcile 仍走该公开方法）。**路由适配**：0.2.3 删除 `connection.requestRejection()`，三个路由改为显式 `auth: 'required'`、不再注入 `connection`，启动不再因缺该方法抛错；mutation 保留同源/固定头/JSON 校验。单测 81/81、打包 9 文件全过；隔离宿主的删除/恢复 E2E 列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`AgentRegistry`/`detachEntered` 仍在；`dsh-session-format` 只改类型，`dsh-session-persistence-jsonl` 只把 header 的 `origin` 扩成 `'subagent' | 'side'`，删除事务读取的 header/事件格式未变；`dsh-atomic-write` 的 `withFileLock`/`writeFileAtomic` 仍在。设置分区与导航图标正常渲染，隔离宿主归档列表 2 条。单测 81/81。**永久删除/恢复事务未在真机重跑**（L3，按用户数据留待单独验收）。
+
 - 运行时的版本分类（`classifyDshVersion`）与 `install.sh` 的 `is_compatible_dsh_version()` 语义逐字对应，且都从**发布线 + 下界**派生：`lib/index.js` 是 `DSH_RELEASE_LINE` + `DSH_RELEASE_FLOOR` + `PRERELEASE_CHANNELS`，`install.sh` 是同样的常量加一份 `prerelease_rank()`。`0.2.2` 与 `0.2.2-{alpha,beta,rc}.N` 里够到或高于 `alpha.2` 的版本在范围内，其余不在。status 里回传 `dshVersion`/`dshVersionVerified` 供页面提示。
   **下界不是 alpha 时不能沿用旧的写法**：`channel !== 'alpha' || seq >= 1` 会把 `0.2.1-alpha.9`/`0.2.1-beta.9`/`0.2.1-rc.1` 全判成兼容，必须做 channel 优先级比较。反过来**下界是 alpha 时同样不能把下界写进正则**：`0.2.2-alpha.0`/`0.2.2-alpha.1` 低于 `alpha.2` 必须被挡住，而同线内的 `beta`/`rc`（如 `0.2.2-rc.1`）都高于 alpha 下界、必须在门内——只有"发布线 + `{channel, sequence}` 下界"这一组常量能同时表达这两边。
 

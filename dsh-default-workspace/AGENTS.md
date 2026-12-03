@@ -10,6 +10,8 @@
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线整体换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`ctx.workspaceRegistry` 的 `create` / `list` / `insertBefore` / `delete` 与 `Workspace.setTitle` 仍在（`dsh-workspace/lib/index.js:418/464/489/109`）；`initializeDefault` 只做能力探测、不调用；`uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })` 与 `sidebar.footer.action` 槽沿用。**路由适配**：0.2.3 删除 `connection.requestRejection()`，`/dsh-default-workspace/status` 改为显式 `auth: 'required'`、不再注入 `connection`，鉴权由壳层在 handler 之前完成。单测 19/19、打包 7 文件全过；真机点击（独立入口、受管 Workspace 保护）列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`dsh-api-workspace-controller` 逐字相同；`ctx.workspaceRegistry` 的 `create`/`list`/`insertBefore`/`delete`、`Workspace.setTitle`、`uiWorkspace.startSession` 与 `sidebar.footer.action` 槽仍在；`dsh-atomic-write` 的 `withFileLock`/`writeFileAtomic` 仍在。隔离宿主 9 个工作区正常列出、「新建通用会话」入口存在；list 行根只包 `display:contents`，不影响 sidebar `role=treeitem`。单测 19/19。
+
 最近一次 `0.2.2-alpha.2`（2026-10-28）：`dsh-workspace` 与 `dsh-api-workspace-controller` 的 `lib/` 与 0.2.1-rc.4 逐字相同；`startSession(workspaceId, { clearPreviousDraft: false })` 仍走复用空白会话分支；`sidebar.footer.action` 仍是 root list slot。隔离宿主实测 `/status` 200、侧边栏入口渲染、boot graph 含本包。业务代码未改。
 
 **`0.2.2-rc.1`（2026-11-05，同线例行）**：`dsh-workspace`、`dsh-api-workspace-controller`（`unarchiveSession`/`pinnedSessionIds`/`rename`/`delete`/`insertBefore`/`startSession`）与 `dsh-atomic-write` 逐字相同；`dsh-client-ui-workspace` 只改工作区菜单（`Menu` → `data-context-menu-trigger`）与对话框，`[role="treeitem"][data-row-key^="workspace:"]`、`aria-expanded`、`session:`/`empty`/`overflow:` 前缀、`ctx.workspaces.*` 服务均未变。隔离宿主（`DSH_HOME=/tmp/dsh-022rc1/home`、端口 3971）实测：`/dsh-default-workspace/status` 带 cookie 200、启动图含本包、设置面板分区渲染、0 控制台报错。未覆盖：独立入口与受管 Workspace 的实机点击。

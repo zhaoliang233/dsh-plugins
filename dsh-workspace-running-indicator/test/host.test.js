@@ -6,8 +6,8 @@ import plugin, { PLUGIN_NAME, applyForVersion, classifyDshVersion, inject } from
 test('keeps the Host half inert outside the audited release line', () => {
   assert.equal(classifyDshVersion('0.2.3-alpha.2+local').supported, true)
   assert.equal(classifyDshVersion('0.2.3-alpha.2+local').verified, true, 'build metadata is stripped before the check')
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').supported, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, false, 'same line but not individually verified')
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false, 'same line but not individually verified')
   assert.equal(classifyDshVersion('0.2.3-beta.1').supported, true, 'beta sits above the alpha floor')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true)
   assert.equal(classifyDshVersion('0.2.3-rc.1').verified, false, 'not individually audited on this line')

@@ -13,9 +13,11 @@
  *   node tools/dsh-icons/build.js --check          # 只做漂移检查，见 README
  *
  * 数据来源（全部只读，不改 DSH 安装）：
- *   1. 前端产物 `dsh-web-frontend/dist/assets/index-*.js`：浏览器侧 `__ModuleLoader__`
- *      seed 里 `@deepseek-ai/dsh-client-ui-primitives` 指向的那个冻结导出对象。**它才是
- *      插件能 require 到的全集**——没被打进这个对象的图标，插件里 require 回来就是 undefined。
+ *   1. `@deepseek-ai/dsh-client-ui-primitives` 的浏览器模块产物。**它才是插件能 require
+ *      到的全集**——没进这个导出对象的图标，插件里 require 回来就是 undefined。
+ *      0.2.3-alpha.3 起 primitives 变成 `immediately` 动态插件包，产物是包内的
+ *      `lib/client.js`；更早的版本静态链接在 `dsh-web-frontend/dist/assets/index-*.js` 的
+ *      seed 映射里。两种形态都要能定位（静态形态仍保留为兜底）。
  *   2. 各官方 `@deepseek-ai/dsh-client-ui-…` 包的 `lib/client.js`：谁在用什么图标（选型时的语义线索）。
  *   3. 工作区内各插件的 `client.js`：本工作区谁在用什么图标。
  *
@@ -167,8 +169,23 @@ function dshVersion(root) {
   return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
 }
 
-/** 前端产物里带 primitives seed 映射的那份 chunk（文件名带内容哈希，不能写死）。 */
+/**
+ * primitives 的浏览器模块产物。
+ * 动态插件包形态优先（0.2.3-alpha.3 起），没有再回落到壳层静态 seed。
+ */
 function shellBundle(root) {
+  const dynamicPath = path.join(root, 'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js')
+  if (fs.existsSync(dynamicPath)) {
+    const source = fs.readFileSync(dynamicPath, 'utf8')
+    if (source.includes('__ModuleLoader__.load') && source.includes('@deepseek-ai/dsh-client-ui-primitives')) {
+      return {
+        name: 'node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js',
+        path: dynamicPath,
+        source,
+        kind: 'dynamic'
+      }
+    }
+  }
   const assetsDir = path.join(root, 'node_modules/@deepseek-ai/dsh-web-frontend/dist/assets')
   if (!fs.existsSync(assetsDir)) throw new Error(`没有前端产物目录：${assetsDir}`)
   const candidates = fs.readdirSync(assetsDir).filter((name) => name.endsWith('.js'))
@@ -176,7 +193,7 @@ function shellBundle(root) {
     const full = path.join(assetsDir, name)
     const source = fs.readFileSync(full, 'utf8')
     if (source.includes('"@deepseek-ai/dsh-client-ui-primitives"')) {
-      return { name, path: full, source }
+      return { name: `dist/assets/${name}`, path: full, source, kind: 'shell' }
     }
   }
   throw new Error(`在 ${assetsDir} 里没找到含 primitives seed 映射的 chunk`)
@@ -213,8 +230,23 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')
 }
 
-/** 定位 `@deepseek-ai/dsh-client-ui-primitives` 在浏览器 seed 里指向的变量与其冻结导出对象。 */
+/**
+ * 取出 primitives 的导出表（导出名 → 模块内变量名）。
+ * 动态插件包直接逐条 `exports.X = ...`；旧形态是 seed 指向的 `Object.freeze` 对象。
+ */
 function primitivesModule(source) {
+  if (source.includes('__ModuleLoader__.load') && /\bexports\.Icon[A-Za-z0-9_$]*\s*=/u.test(source)) {
+    const exports = new Map()
+    for (const match of source.matchAll(/\bexports\.([A-Za-z0-9_$]+)\s*=\s*([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])/gu)) {
+      exports.set(match[1], match[2])
+    }
+    for (const match of source.matchAll(/\bexports\[\s*["']([^"']+)["']\s*\]\s*=\s*([A-Za-z0-9_$]+)(?![A-Za-z0-9_$])/gu)) {
+      exports.set(match[1], match[2])
+    }
+    exports.delete('__proto__')
+    if (exports.size === 0) throw new Error('动态 primitives bundle 里没找到 exports 赋值')
+    return { variable: null, exports, kind: 'dynamic' }
+  }
   // 0.2.3 起 seed 值可能包一层调用：`"@deepseek-ai/dsh-client-ui-primitives":wrap("<包名>",$Z)`，
   // 此时真正的导出对象是最后一个实参；旧结构直接是标识符。两种形态都接受。
   const seed = /"@deepseek-ai\/dsh-client-ui-primitives":\s*([A-Za-z0-9_$]+(?:\([^()]*\))?)/u.exec(source)
@@ -231,7 +263,7 @@ function primitivesModule(source) {
   const exports = new Map()
   for (const match of body.matchAll(/([A-Za-z0-9_$]+):([A-Za-z0-9_$]+)/gu)) exports.set(match[1], match[2])
   exports.delete('__proto__')
-  return { variable, exports }
+  return { variable, exports, kind: 'shell' }
 }
 
 /** 取某个模块级变量的定义表达式（`foo=…` 到同一表达式结束）。 */
@@ -723,7 +755,7 @@ function buildCatalog(root, log = () => {}) {
   const bundle = shellBundle(root)
   const { exports } = primitivesModule(bundle.source)
   const { icons, unrenderable, constantExports } = extractIcons(bundle.source, exports)
-  log(`前端 chunk: ${bundle.name}`)
+  log(`图标来源: ${bundle.name}（${bundle.kind}）`)
   log(`primitives 导出键: ${exports.size}，其中图标 ${icons.length}，常量导出 ${constantExports.length}`)
   if (unrenderable.length > 0) log(`未能渲染: ${unrenderable.map((item) => `${item.name}(${item.reason})`).join(', ')}`)
 
@@ -750,7 +782,8 @@ function buildCatalog(root, log = () => {}) {
     dsh: { package: '@deepseek-ai/dsh', version: dshVersion(root) },
     source: {
       module: '@deepseek-ai/dsh-client-ui-primitives',
-      asset: `dist/assets/${bundle.name}`,
+      asset: bundle.name,
+      kind: bundle.kind,
       sha1: crypto.createHash('sha1').update(bundle.source).digest('hex')
     },
     counts: { icons: icons.length, tiers: tierCounts(icons), nonIcons: nonIcons.length },

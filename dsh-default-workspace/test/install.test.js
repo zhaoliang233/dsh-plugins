@@ -65,7 +65,7 @@ test('installer accepts the verified release and runs the complete gate before p
 })
 
 test('installer warns for an unverified version within the compatible line', async () => {
-  const fixture = await runInstaller('0.2.3-alpha.3')
+  const fixture = await runInstaller('0.2.3-alpha.4')
   try {
     assert.equal(fixture.result.status, 0, fixture.result.stderr)
     assert.match(fixture.result.stderr, /尚未列入逐版本验证清单/u)

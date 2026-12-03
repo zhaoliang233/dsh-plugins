@@ -11,8 +11,8 @@ import plugin, {
 test('keeps the Host half inert outside the audited release line', () => {
   assert.equal(classifyDshVersion('0.2.3-alpha.2+local').supported, true)
   assert.equal(classifyDshVersion('0.2.3-alpha.2+local').verified, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').supported, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, false, 'same line but not individually verified')
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false, 'same line but not individually verified')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true)
   assert.equal(classifyDshVersion('0.2.3-rc.1').verified, false, 'not individually audited on this line')
   // 下界是 alpha：同线内更小的 alpha 序列号一律在门外，beta/rc 在门内。

@@ -1,7 +1,7 @@
 # dsh-mcp-workbench — 技术说明（AGENTS.md）
 
 > 面向在本工作区继续开发/排查的 agent；用户文档见 `README.md`。
-> 目标 DSH `0.2.3`，兼容线 `>=0.2.3-alpha.2 <0.2.4`；已逐版本核对 `0.2.3-alpha.2`。上一线 `0.2.2` 的用户留在上一线的插件版本。
+> 目标 DSH `0.2.3`，兼容线 `>=0.2.3-alpha.2 <0.2.4`；已逐版本核对 `0.2.3-alpha.2`、`0.2.3-alpha.3`。上一线 `0.2.2` 的用户留在上一线的插件版本。
 
 ## 一句话
 
@@ -57,6 +57,8 @@
 ## 逐版本核对记录
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：官方 `@deepseek-ai/dsh-mcp-manager` 条目与 `Config.servers`（volatile）、`remote.mcpManager` 的 `watch`/`probe`/`restart`、`configForms`、`settings.configure`、`settings.section`/`settings.section.icon` 槽均仍在；`entry.fiber.config` 读法未变。**路由适配**：0.2.3 删除 `connection.requestRejection()`，status/action 改为显式 `auth: 'required'`、不再注入 `connection`，鉴权由壳层在 handler 前完成；固定客户端头与 CSRF 保留。单测 47/47、打包 10 文件全过；隔离宿主的 GUI 交互列入交接清单。
+
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：官方 `@deepseek-ai/dsh-mcp-manager` 新增 `server-row`/`entry` 模块，但 `Config.servers`（volatile）、`remote.mcpManager` 的 `watch`/`probe`/`restart`、`configForms` 与 `settings.section`/`settings.section.icon` 仍在；`dsh-mcp-client` 的 `callTool`/`listTools`/`resources`/`connect` 仍在。隔离宿主「MCP 服务器」分区正常渲染（3 条配置服务器、0/0 已启用、0 控制台报错）。单测 47/47。**真实连接/探测/重启与 GUI 交互未在真机重跑**（L3，留待单独验收）。
 
 ## 验证现状
 

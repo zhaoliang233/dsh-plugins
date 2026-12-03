@@ -108,6 +108,7 @@ test('版本门把同线内低于下界的 prerelease 一律挡在门外', () =>
     assert.equal(classifyDshVersion(version).supported, supported, `classifyDshVersion(${String(version)}).supported`)
   }
   assert.equal(classifyDshVersion('0.2.3-alpha.2').verified, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, false, '同线内未逐条核对的版本只带警告运行')
+  assert.equal(classifyDshVersion('0.2.3-alpha.3').verified, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false, '同线内未逐条核对的版本只带警告运行')
   assert.equal(classifyDshVersion('0.2.3').verified, false, '正式版尚未逐版本核对，按带警告处理')
 })

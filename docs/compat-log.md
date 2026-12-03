@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V1（2026-12-02，例行） | `0.2.3-alpha.2 → 0.2.3-alpha.3` | 同线 prerelease 核对：更新日志 33 项、25+13 个契约包逐文件比对；离线网 457 项单测、220 图标无漂移、四个导航图标六项全过；隔离宿主 100 条启动图、5 个插件分区/图标正常、吸顶气泡 y=92 与会话面板让位正常、0 控制台报错。**修好图标提取工具**（primitives 改动态 client bundle）并把 alpha.3 加入 9 个插件的验证清单；`dsh-default-tuner` 增加官方分区图标。未提交、未发版 |
 | U3（2026-12-01，功能新增） | `0.2.3-alpha.2` | `dsh-sticky-user-bubble` 增加设置 → 通用总开关（默认开启）：关闭后不渲染 layer/host、不绑定 Session/Chat、不注册测量监听；偏好存 `localStorage` 并跨标签页同步。单测 34/34、打包 8 文件；隔离宿主 + 无头 Chrome 实测开关前/关闭/恢复三态与 0 控制台报错。发布 `0.7.0`（三项核对通过） |
 | U2（2026-11-26，遮挡修复） | `0.2.3-alpha.2` | 用户报告会话面板被吸顶气泡遮挡。定位：面板是 0.2.3 新增的 `aside[data-session-panel]`（`docked`/`overlay`），`overlay` 形态在会话内容层，吸顶气泡在 `shell.overlay`（z-index 20）必然盖住它；1180×713 实测相交 2520px²。修复在 `dsh-sticky-user-bubble`：相交时左移到面板左侧（8px 间隙，不越正文列左边界），放不下则隐藏，面板关闭恢复；`docked` 不触发。隔离宿主实测 1512/1180/900 三档 + 四档滚动位置全过，单测 30/30。已提交 `cec51b4`、发布 `0.6.0`（三项核对通过） |
 | U1（2026-11-26，跨线升级） | `0.2.2 → 0.2.3-alpha.2` | 9 个已装插件逐条换线到 `>=0.2.3-alpha.2 <0.2.4`：版本门/四处同源、`connection.requestRejection()`→路由 `auth:'required'`（6 个宿主插件）、`uiSession.sessionStatus` 独立服务（running-indicator）、`dsh-atomic-write` 依赖升线（local-plugin-manager）。逐个 `publish:check` 全绿（77/19/40/26/54/48/28/81/47）；隔离宿主启动图含全部 9 个插件，6 条 status 路由带 cookie 全 200、无 cookie 401。**未提交、未发版**；真机 GUI（sticky 几何 / archive 删除恢复 / mcp 交互）与发版 bump 待用户检查 |
@@ -65,6 +66,49 @@
 | `dsh-workspace-running-indicator` | `0.1.0` | `>=0.2.2-alpha.3 <0.2.3`（2026-11-09 首发） |
 
 发版前用 `npm view <包名> version maintainers` 复核；上表是历史快照，不是长期真相。
+
+## V1：`0.2.3-alpha.3` 同线例行核对（2026-12-02）
+
+**版本**：运行 `0.2.3-alpha.3`；上一验证版本 `0.2.3-alpha.2`；9 个插件线内核对（`dsh-mobile-compat` 仍在 `0.2.0` 线门外，只记录不动）。
+
+**更新日志来源**：安装包 `docs/upgrade-guide/README.md` 的 `v0.2.3-alpha.2` 一节（按「离开的版本」分节，共 33 项）。与插件相关的重点是：list slot 行根、Factory 根、hoc children 出口、React 19、通用设置分组 slot、`ui-slots`/`ui-primitives`/`ui-dockkit` 改动态插件包、会话面板角标、bundle 行包选择。
+
+**逐包 diff**（两版 npm pack，抹掉 `0.2.3-alpha.*` 后比对）：25 个契约包全部有改动；补查的 `dsh-api-session-controller`（31 文件）、`dsh-agent`（9）、`dsh-config-editor`（3）、`dsh-mcp-client`（19）、`dsh-session-persistence-jsonl`（5）、`dsh-client-ui-session-status`（4）也逐一判定。关键结论：
+
+- `dsh-api-session-controller` 的 `loadOlder`/`consumeOlder`/`loadThrough`/`historyLoadStatus`/`hasMore`/`prependWindow` 探针命中数不变；`dsh-api-workspace-controller`、`dsh-session-title*`、`dsh-workspace`、`dsh-session-projection` 逐字相同。
+- `dsh-config-editor.configuration()` 新增只读 `inserted`（附加），`edit()` 增加删除条目时的注释迁移；`dsh-base` 只改 `tool-fs` 的 `applyPatch` 默认与 `repeat-tool-reminder`，8 个会话标题默认值未动。
+- `dsh-client-ui-session-status` 只改状态类型/读取，`uiSession.sessionStatus` 服务仍在；`dsh-agent` 只改 consumed-work/model-selection，`AgentRegistry`/`detachEntered` 仍在。
+- `dsh-session-persistence-jsonl` 只把 header 的 `origin` 扩成 `'subagent' | 'side'`；`dsh-session-format` 只改类型。
+- `dsh-mcp-manager` 新增 `server-row`/`entry`，`watch`/`probe`/`restart`/`Config.servers` 仍在；`dsh-mcp-client` 的 `callTool`/`listTools`/`resources`/`connect` 仍在。
+
+**离线网**：
+
+- 10 个插件 `npm test` 共 **457/457**（含 mobile-compat 26；default-tuner 新增 1 条图标槽守卫）。
+- `tools/dsh-icons/build.js` 在 alpha.3 上**先炸了**：primitives 从壳层静态 seed 改成动态插件包，产物在 `dsh-client-ui-primitives/lib/client.js`。已改为优先读动态 bundle、保留壳层 seed 兜底；重建 **220 个图标**（Medium 110 / Regular 110）、0 未渲染；`check.js` 无漂移、工作区插件导入全部存在。
+- 四个导航图标补丁 `verify-nav-icon.js --measure` 六项全过（extra-context 首次 Chrome 启动失败，重试通过）。
+
+**隔离宿主 + 无头 Chrome**（`dsh --profile web --port 0 --no-open`，共享当前 profile 的 `link:` 源码）：
+
+- 启动图 100 条；`ui-slots`/`ui-primitives`/`ui-dockkit` 均为 `immediately: true`。
+- 设置页：5 个插件分区全部渲染，5 个分区图标（含新加的 default-tuner 滑块）都走官方 `settings.section.icon`；两个 `settings.general.item` 行仍在「常规」组且未重复；5 个分区 0 slot 错误、0 控制台报错。
+- 吸顶气泡：滚动 300px 后副本 `state=ready`、top 92（与旧阅读线一致）；打开会话面板（overlay）后 `occlusion=hidden`、`visibility:hidden`。
+- 工作区状态指示器：9 个 `workspace:` 行命中、样式注入；隔离宿主无进行中会话，0 指示器符合预期。
+- list 行根/Factory 根/hoc children 只增加 `display:contents` 层，聊天 `[data-chat-anchor-key]` 行与会话滚动几何未变。
+
+**本轮修改**：
+
+- `tools/dsh-icons/build.js`：动态 primitives bundle 定位 + 导出表解析（`source.kind`），图标快照重建。
+- 9 个线内插件：`0.2.3-alpha.3` 加入 `verifiedVersions` / lib / `install.sh` / 文档四处同源；测试里作为「未验证样本」的 alpha.3 改为 alpha.4。
+- `dsh-default-tuner`：新增官方 `settings.section.icon` 滑块图标（能力探测，取不到时不注册），单测 55/55。
+- 未改任何插件业务逻辑；未提交、未发版。
+
+**覆盖缺口（交接）**：
+
+- `dsh-chat-archive-manager` 的永久删除/恢复事务未在真机重跑（L3，需用户数据）。
+- `dsh-mcp-workbench` 的真实连接/探测/重启与 GUI 交互未重跑（L3）。
+- `dsh-sticky-user-bubble` 的四档视口 × 两种场景六项几何只补了 756×469 + 面板让位（L3）。
+- `dsh-default-workspace` 的独立入口点击、`dsh-local-plugin-manager` 的摘除→装回端到端未重跑（L1/L2，逻辑由单测覆盖）。
+- `dsh-mobile-compat` 仍在 `0.2.0` 线门外，按既有决定不动。
 
 ## U3：`dsh-sticky-user-bubble` 设置 → 通用总开关（2026-12-01，`0.2.3-alpha.2`）
 

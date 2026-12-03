@@ -71,7 +71,7 @@ test('installer accepts every verified version and runs the complete gate before
 
 test('installer warns for an unverified version within the compatible line', async () => {
   // 0.2.3-alpha.3 在下界之上、线内，但没有逐版本核对过 → 只警告、仍然安装。
-  const fixture = await runInstaller('0.2.3-alpha.3')
+  const fixture = await runInstaller('0.2.3-alpha.4')
   try {
     assert.equal(fixture.result.status, 0, fixture.result.stderr)
     assert.equal(fixture.result.stderr.includes('尚未列入逐版本验证清单'), true)

@@ -15,7 +15,7 @@
 
 ## 兼容发布线与版本门（2026-10-01 补，2026-10-10 跨到 0.2.1，2026-10-29 跨到 0.2.2，2026-11-26 跨到 0.2.3）
 
-兼容线 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对清单 `0.2.3-alpha.2`（0.2.2 线的逐包证据见 [`docs/compat-log.md`](../docs/compat-log.md) 的 M1 轮次，本轮见 N2）。
+兼容线 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对清单 `0.2.3-alpha.2 0.2.3-alpha.3`（0.2.2 线的逐包证据见 [`docs/compat-log.md`](../docs/compat-log.md) 的 M1 轮次，本轮见 N2）。
 
 **声明必须四处同源**：`package.json#dshCompatibility.range`（+ `engines.dsh`）⟷ `lib/index.js` 的 `DSH_COMPATIBILITY_RANGE` / `VERIFIED_DSH_VERSIONS`（发布线与下界从 `DSH_RELEASE_LINE` / `DSH_RELEASE_FLOOR` / `PRERELEASE_CHANNELS` 派生）⟷ `install.sh` 的五个常量 `DSH_COMPATIBILITY_RANGE` / `DSH_VERIFIED_VERSIONS` / `DSH_RELEASE_LINE` / `DSH_RELEASE_FLOOR_CHANNEL` / `DSH_RELEASE_FLOOR_SEQUENCE`（**多版本用空格分隔**，脚本按词分割消费）+ 一份等价的 `prerelease_rank()` ⟷ 本文件与 `README.md` 的兼容段。`test/manifest.test.js` 的「四处同源」用例按行解析这些赋值逐字比对（并且把 range 反推回发布线与下界），加版本时必须四边一起改。
 
@@ -42,6 +42,8 @@
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`dsh-config-editor` 的 `configuration()` / `edit()` 仍在（`lib/index.js:38/68`）；`dsh-session-title` 的 `get()` / `refresh()` 仍在；`dsh-session-title-first-prompt-llm` 与 `dsh-base` 的 8 个目标默认值未漂移（4096/4096/60000/5/10/5/40/80）；`dsh-settings.configure()` 未变。**路由适配**：0.2.3 删除 `connection.requestRejection()`，两个路由改为显式 `auth: 'required'` 且不再注入 `connection`，鉴权由壳层在 handler 前完成；插件保留同源 + 固定头 + CSRF。单测 54/54、打包 8 文件全过；隔离宿主的写入/恢复与分区渲染列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`config-editor.configuration()` 新增只读字段 `inserted`（附加，不影响本插件对 `entry/inherited/override` 的读取），`edit()` 修复了删除补丁条目时注释归属；`dsh-session-title` 与 `dsh-session-title-first-prompt-llm` 逐字相同，`dsh-base` 的 8 个目标默认值未漂移；`dsh-settings.configure()` 未变。分区图标改为官方 `settings.section.icon` 槽的滑块图标（`IconSlidersTwoOutline*`，与「通用设置」的齿轮区分开），隔离宿主实测 `dsw-icon-sliders-two-outline-medium` 正常渲染。单测 55/55。
+
 **`0.2.2-rc.1`（2026-11-05，同线例行）**：`dsh-config-editor`、`dsh-session-title`、`dsh-session-title-first-prompt-llm`、`dsh-experimental-session-titles-bundle` 逐字相同；`dsh-base` 只在 `tool-fs` 加 `applyPatch: false`、默认禁用 `fs-observation-policy`，`session-title-llm` 的 5 个默认值未漂移；`dsh-settings.configure()` 只把 owner 归一成 `owner.ctx.fiber`。隔离宿主实测 `/status` 200、`documentPath` 指向 profile 补丁、设置分区渲染、0 控制台报错。
 
 ## 为什么不是"把清单存进插件自己的配置"
@@ -56,7 +58,7 @@
 |---|---|
 | 写入形态 | `edit()` 写入的是**完整 config 块**。目标条目在补丁里已存在 → 就地替换 `config` 节点、位置不变；不存在 → 追加到数组末尾。 |
 | 能否只写一个字段 | **不能，也不该**。补丁是整块替换：手写部分字段会让目标插件因 `required` 校验失败而**加载失败**（`fiber.state = 3`），此时 `edit()` 直接拒绝服务（"Configuration plugin is no longer active"），只能手改文件救回来。 |
-| 注释与 `!!js` | 块**外**的注释、`!!js` 表达式完整保留；`config` 块**内部**的行内注释会随该块被替换而丢失。**一个例外（2026-10-10 实测补记）**：注释被删到**数组变空**时会一起消失——`yaml` 把「注释 + 条目」解析成**注释挂在第一个条目上**（不只是空数组时挂在 `contents.commentBefore`），而 `edit()` 每次都重新解析文件，所以当补丁里**只有这一个条目**时，「恢复默认」（或清除整块覆盖）删掉它就会把顶部注释一起删掉、文件只剩 `[]`。补丁里还有别的条目时注释仍在。这是官方 `configEditor.edit()` + `yaml` 的既有行为（`dsh-config-editor` 与 `yaml@2.9.1` 两版逐字相同，与 DSH 版本无关），插件不自己写文件、无法干预。 |
+| 注释与 `!!js` | 块**外**的注释、`!!js` 表达式完整保留；`config` 块**内部**的行内注释会随该块被替换而丢失。**一个例外（2026-10-10 实测补记）**：注释被删到**数组变空**时会一起消失——`yaml` 把「注释 + 条目」解析成**注释挂在第一个条目上**（不只是空数组时挂在 `contents.commentBefore`），而 `edit()` 每次都重新解析文件，所以当补丁里**只有这一个条目**时，「恢复默认」（或清除整块覆盖）删掉它就会把顶部注释一起删掉、文件只剩 `[]`。补丁里还有别的条目时注释仍在。这是官方 `configEditor.edit()` + `yaml` 的既有行为（`dsh-config-editor` 与 `yaml@2.9.1` 两版逐字相同，与 DSH 版本无关）。**0.2.3-alpha.3 起 `config-editor` 增加了 `deleteItem` 的注释迁移**：删到空数组时注释会留在 `items.commentBefore`，旧版本仍是旧行为；插件不自己写文件、无法干预。 |
 | 热生效 | 是。`await edit()` 返回时 Loader 已完成 reconcile，`entry.options.config` 同步变成新值。 |
 | 恢复默认 | 候选值等于继承层时，`edit()` 会自动删掉该条目的 `config`（只剩 id/name 时连行一起删）。恢复单个字段时**不能整块退回继承层**，否则会顺手抹掉用户手写的其它字段——必须"只把该字段设回继承值"（`planFieldReset`）。 |
 | 更高层覆盖 | 该条目被 home patch 或命令行 `--patch` 覆盖时抛 `Configuration for "X" is overridden by a home patch or command-line overlay`，文件不被改动。 |
@@ -115,6 +117,7 @@
 
 - 面板自上而下：**面板标题「默认设置覆盖」** → 一句说明 → 当前 profile 补丁路径 → 操作提示条 → 每个白名单条目一个模块 → 会话标题重算模块 → 高级模式。
 - **没有分组层**：早期版本有「会话标题」分组标题与描述，会让整块面板看起来只服务一个功能，已删除（`GROUPS` 常量、`entries[].group` 字段、`status.groups` 一并移除）。
+- **设置分区图标**走官方 `settings.section.icon` 槽（id `default-tuner`、order 120）：用 `IconSlidersTwoOutline*` 与「通用设置」的齿轮区分；`exportOf` 取不到图标时**不注册**该槽，壳层继续画齿轮，避免空白。不要再加 DOM 补丁。
 - **模块默认收起**：`open` 状态存在组件里、未设置的 key 即收起；收起时只显示标题与右侧状态标签，展开才渲染字段与说明。长面板因此不会一屏铺开。
 - **状态类文案一律用 Tag**（`.ddt-tag` + accent/muted/warn/error 四档）：模块级的 `默认值` / `已覆盖 N 项` / `条目不存在` / `暂时不可写` / `N 条待重算`，字段级的 `已覆盖` / `随整块写入`，会话行的 `兜底截断`。
 - 高级模式每行都要有 Tag，且标签要说明**用户能做什么**而不是内部术语：白名单条目 → `可在上方调整`（有对应模块、覆盖能逐字段改），其它条目 → `只能整块清除`。早先这里只给白名单行贴一个「白名单」、其它行没有标签，用户第一反应是"这是什么意思？前面没有这个啊"——只描述系统内部状态、还时有时无的标签，等于没写。

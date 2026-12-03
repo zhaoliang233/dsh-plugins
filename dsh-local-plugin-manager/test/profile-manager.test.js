@@ -505,14 +505,19 @@ test('accepts the compatible DSH release line and rejects adjacent lines', () =>
     verified: true,
     normalized: '0.2.3-alpha.2'
   })
-  // 0.2.3-alpha.2 是当前的逐版本验证版本：本插件用到的契约包逐个核过
+  // 0.2.3-alpha.2 / alpha.3 是当前的逐版本验证版本：本插件用到的契约包逐个核过
   // （profile patch 事务与写锁、官方 removeBundle 语义、webServer 路由鉴权、
   // settings.section、include 行 id 与 EntryTree.sep、dsh-hmr 的 profile 重组与清单缓存）。
   // 同线内其它版本仍允许启动，但只给一条告警，运行时的结构与能力检查继续 fail closed。
   assert.deepEqual(classifyDshVersion('0.2.3-alpha.3'), {
     supported: true,
-    verified: false,
+    verified: true,
     normalized: '0.2.3-alpha.3'
+  })
+  assert.deepEqual(classifyDshVersion('0.2.3-alpha.4'), {
+    supported: true,
+    verified: false,
+    normalized: '0.2.3-alpha.4'
   })
   assert.deepEqual(classifyDshVersion('0.2.3-beta.1'), {
     supported: true,

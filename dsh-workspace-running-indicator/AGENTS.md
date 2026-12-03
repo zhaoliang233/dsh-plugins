@@ -66,6 +66,8 @@ DSH `0.2.3-alpha.2` 的 `sidebar.workspaces` slot 只声明了 5 个子 slot，*
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线换成 `>=0.2.3-alpha.2 <0.2.4`（下界 alpha.2），逐版本核对 `0.2.3-alpha.2`。契约复核：`sidebar.workspaces` 仍声明同样 5 个子 slot；`[role="treeitem"][data-row-key^="workspace:"]`、`aria-expanded`、`session:`/`empty`/`overflow:` 前缀与 `subagentCatalog` 投影仍在；**`uiSession.sessionStatus` 在 0.2.3 变为独立服务**，客户端动态注入已改为 `['uiSession', 'uiSession.sessionStatus']`，缺服务时仍降级为 `sessions.list` 的 running。`SessionStatus` 新增 `completionFailed` 字段，本插件按原规则忽略（失败回合仍按已完成待查看处理）。单测 26/26、打包全过；真实运行态的显示与 hover 让位列入交接清单。
 
+**`0.2.3-alpha.3`（2026-12-02，同线例行）**：`[role="treeitem"][data-row-key^="workspace:"]` 在隔离宿主命中 9 行；`uiSession.sessionStatus` 仍是独立服务且动态注入路径未变；样式表已注入。当前隔离宿主没有进行中的会话，指示器数为 0，符合「无状态不显示」。单测 26/26。**运行中/等待处理状态的真机显示与 hover 让位未重跑**（L1，逻辑由单测覆盖）。
+
 **`0.2.2-rc.1`（2026-11-05，同线例行）**：`dsh-client-ui-workspace` 的改动集中在工作区菜单（`Menu` → `data-context-menu-trigger`）与新增对话框；行结构契约未变——`[role="treeitem"][data-row-key^="workspace:"]`、`aria-expanded`、`session:`/`empty`/`overflow:` 前缀、`sessionStatuses()` 的 pending→warning / running→ongoing / completionUnread→done 顺序、`subagentCatalog` 投影、`uiSession.sessionStatus` 服务全部仍在（符号计数与 alpha.3 相同）。隔离宿主实测启动图含本包、页面 0 控制台报错；没有运行中会话时指示器不出现属预期（idle 不显示）。未覆盖：真实运行态下的显示与让位。
 
 ## 状态映射与优先级

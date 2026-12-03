@@ -32,7 +32,7 @@ const PRERELEASE_CHANNELS = ['alpha', 'beta', 'rc']
  * `0.2.2-rc.2` 起官方才有 `@deepseek-ai/dsh-mcp-manager`；更早的同线版本在
  * 门内运行但状态页会提示「官方管理器缺失」（能力探测兜底）。
  */
-export const VERIFIED_DSH_VERSIONS = ['0.2.3-alpha.2']
+export const VERIFIED_DSH_VERSIONS = ['0.2.3-alpha.2', '0.2.3-alpha.3']
 
 /**
  * 判定 DSH 版本是否落在已核对契约的兼容线内。
