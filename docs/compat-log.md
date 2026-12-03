@@ -10,7 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
-| V1（2026-12-02，例行） | `0.2.3-alpha.2 → 0.2.3-alpha.3` | 同线 prerelease 核对：更新日志 33 项、25+13 个契约包逐文件比对；离线网 457 项单测、220 图标无漂移、四个导航图标六项全过；隔离宿主 100 条启动图、5 个插件分区/图标正常、吸顶气泡 y=92 与会话面板让位正常、0 控制台报错。**修好图标提取工具**（primitives 改动态 client bundle）并把 alpha.3 加入 9 个插件的验证清单；`dsh-default-tuner` 增加官方分区图标。未提交、未发版 |
+| V1（2026-12-02，例行） | `0.2.3-alpha.2 → 0.2.3-alpha.3` | 同线 prerelease 核对：更新日志 33 项、25+13 个契约包逐文件比对；离线网 457 项单测、220 图标无漂移、四个导航图标六项全过；隔离宿主 100 条启动图、5 个插件分区/图标正常、吸顶气泡 y=92 与会话面板让位正常、0 控制台报错。**修好图标提取工具**（primitives 改动态 client bundle）并把 alpha.3 加入 9 个插件的验证清单；`dsh-default-tuner` 增加官方分区图标。已提交 `79e9796`、未发版 |
 | U3（2026-12-01，功能新增） | `0.2.3-alpha.2` | `dsh-sticky-user-bubble` 增加设置 → 通用总开关（默认开启）：关闭后不渲染 layer/host、不绑定 Session/Chat、不注册测量监听；偏好存 `localStorage` 并跨标签页同步。单测 34/34、打包 8 文件；隔离宿主 + 无头 Chrome 实测开关前/关闭/恢复三态与 0 控制台报错。发布 `0.7.0`（三项核对通过） |
 | U2（2026-11-26，遮挡修复） | `0.2.3-alpha.2` | 用户报告会话面板被吸顶气泡遮挡。定位：面板是 0.2.3 新增的 `aside[data-session-panel]`（`docked`/`overlay`），`overlay` 形态在会话内容层，吸顶气泡在 `shell.overlay`（z-index 20）必然盖住它；1180×713 实测相交 2520px²。修复在 `dsh-sticky-user-bubble`：相交时左移到面板左侧（8px 间隙，不越正文列左边界），放不下则隐藏，面板关闭恢复；`docked` 不触发。隔离宿主实测 1512/1180/900 三档 + 四档滚动位置全过，单测 30/30。已提交 `cec51b4`、发布 `0.6.0`（三项核对通过） |
 | U1（2026-11-26，跨线升级） | `0.2.2 → 0.2.3-alpha.2` | 9 个已装插件逐条换线到 `>=0.2.3-alpha.2 <0.2.4`：版本门/四处同源、`connection.requestRejection()`→路由 `auth:'required'`（6 个宿主插件）、`uiSession.sessionStatus` 独立服务（running-indicator）、`dsh-atomic-write` 依赖升线（local-plugin-manager）。逐个 `publish:check` 全绿（77/19/40/26/54/48/28/81/47）；隔离宿主启动图含全部 9 个插件，6 条 status 路由带 cookie 全 200、无 cookie 401。**未提交、未发版**；真机 GUI（sticky 几何 / archive 删除恢复 / mcp 交互）与发版 bump 待用户检查 |
@@ -100,7 +100,7 @@
 - `tools/dsh-icons/build.js`：动态 primitives bundle 定位 + 导出表解析（`source.kind`），图标快照重建。
 - 9 个线内插件：`0.2.3-alpha.3` 加入 `verifiedVersions` / lib / `install.sh` / 文档四处同源；测试里作为「未验证样本」的 alpha.3 改为 alpha.4。
 - `dsh-default-tuner`：新增官方 `settings.section.icon` 滑块图标（能力探测，取不到时不注册），单测 55/55。
-- 未改任何插件业务逻辑；未提交、未发版。
+- 未改任何插件业务逻辑；已提交 `79e9796`、未发版。
 
 **覆盖缺口（交接）**：
 
