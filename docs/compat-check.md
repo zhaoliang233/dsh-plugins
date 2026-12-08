@@ -56,8 +56,9 @@
    cd <dsh 安装>/node_modules/@deepseek-ai && grep -rl --include='*.js' -- '<符号>' . | head -3
    ```
    必须全仓找、不要猜文件：插件文档里记的文件名常常只是"当时读到的那个地方"（2026-09-28 靠猜文件把 `loadThrough` 误判成"已删除"，实际是记错了文件）。
-5. **逐个插件判定**：L1 直接修；L2 按上面的规则临时定级；L3 只记录结论并交接。
-6. **收尾（L1 的修复必须四处同源）**：`package.json#dshCompatibility.verifiedVersions`、`lib/index.js` 的 `VERIFIED_DSH_VERSIONS`、`install.sh` 的 `DSH_VERIFIED_VERSIONS`（**多版本用空格分隔**，脚本按词分割消费）、插件 `AGENTS.md` 的「逐版本核对记录」。然后跑该插件的 `npm run publish:check`。**不要自动改版本号、不要自动提交**（见「提交规范」）。
+5. **逐插件核对全部功能面，不只看「能启动、能渲染」**：每个插件至少覆盖它的每个 Host 能力字段与每个用户可见动作——`GET /status` 的全部能力字段（`deletionSupported`/`sessionQuiescenceSupported`/`writable`/`available` 等）逐项为预期值；每个 mutation 路由发一次真实请求（删除、恢复、开关、增删改）；客户端入口至少渲染一次。单测通过不等于运行时契约成立：夹具可能把真实值写错（2026-12-08 先例：`dsh-chat-archive-manager` 把 `persistence.name` 写死成 `0.2.2` 的后端标签，`0.2.3` 起该字段被移除，删除能力自 `alpha.2` 起一直 fail closed，连续两轮只看了归档列表与设置分区）。
+6. **逐个插件判定**：L1 直接修；L2 按上面的规则临时定级；L3 只记录结论并交接。
+7. **收尾（L1 的修复必须四处同源）**：`package.json#dshCompatibility.verifiedVersions`、`lib/index.js` 的 `VERIFIED_DSH_VERSIONS`、`install.sh` 的 `DSH_VERIFIED_VERSIONS`（**多版本用空格分隔**，脚本按词分割消费）、插件 `AGENTS.md` 的「逐版本核对记录」。然后跑该插件的 `npm run publish:check`。**不要自动改版本号、不要自动提交**（见「提交规范」）。
 
 ### 汇报格式（必须包含这四段）
 

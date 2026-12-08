@@ -83,7 +83,9 @@ node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设�
 
 ## 插件兼容性检查
 
-用户说「检查插件的兼容性」时读 [`docs/compat-check.md`](docs/compat-check.md)：定级判据、当前归属表、固定动作 6 步、汇报格式、大面积红的第一判据都在那份手册里。
+用户说「检查插件的兼容性」时读 [`docs/compat-check.md`](docs/compat-check.md)：定级判据、当前归属表、固定动作 7 步、汇报格式、大面积红的第一判据都在那份手册里。
+
+**兼容核对必须覆盖插件的全部功能面**：逐个插件核对 status 的每个能力字段与每个用户可见动作（删除/恢复/开关/增删改的真实请求），不能只看「插件能启动、设置页能渲染」；单测夹具也可能把运行时真值写错。先例与完整动作见 `docs/compat-check.md` 固定动作第 5 步。
 
 ## 发布与分发（npm / OIDC）
 
