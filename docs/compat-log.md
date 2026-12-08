@@ -10,7 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
-| V2（2026-12-08，缺陷修复） | `0.2.3-alpha.3 → 0.2.3-alpha.4` | 用户报告归档聊天不能删除。定位：`0.2.2` 的 `JsonlSessionPersistence` 实例字段 `name = "session-persistence-jsonl"` 在 `0.2.3` 被移除，`persistence.name` 回到服务键 `sessionPersistence`；`dsh-chat-archive-manager` 的删除能力形状校验仍按旧后端标签判定，于是 `deletionSupported:false`（`unsupported-persistence`）、页面删除按钮从 `0.2.3-alpha.2` 起一直禁用。修复：双标签兼容 + 单测夹具改用运行时真实值；隔离宿主实测 status 三能力全 `true`、真实归档会话删除 200（目录/trash/journal/registry 全清）、恢复 200（文件保留）。单测 82/82、打包 9 文件。`0.2.3-alpha.4` 加入该插件验证清单；未提交、未发版 |
+| V2（2026-12-08，缺陷修复） | `0.2.3-alpha.3 → 0.2.3-alpha.4` | 用户报告归档聊天不能删除。定位：`0.2.2` 的 `JsonlSessionPersistence` 实例字段 `name = "session-persistence-jsonl"` 在 `0.2.3` 被移除，`persistence.name` 回到服务键 `sessionPersistence`；`dsh-chat-archive-manager` 的删除能力形状校验仍按旧后端标签判定，于是 `deletionSupported:false`（`unsupported-persistence`）、页面删除按钮从 `0.2.3-alpha.2` 起一直禁用。修复：双标签兼容 + 单测夹具改用运行时真实值；隔离宿主实测 status 三能力全 `true`、真实归档会话删除 200（目录/trash/journal/registry 全清）、恢复 200（文件保留）。单测 82/82、打包 9 文件。已发布 `0.6.1`（三项判据通过） |
 | V1（2026-12-02，例行） | `0.2.3-alpha.2 → 0.2.3-alpha.3` | 同线 prerelease 核对：更新日志 33 项、25+13 个契约包逐文件比对；离线网 457 项单测、220 图标无漂移、四个导航图标六项全过；隔离宿主 100 条启动图、5 个插件分区/图标正常、吸顶气泡 y=92 与会话面板让位正常、0 控制台报错。**修好图标提取工具**（primitives 改动态 client bundle）并把 alpha.3 加入 9 个插件的验证清单；`dsh-default-tuner` 增加官方分区图标。已提交 `79e9796`、未发版 |
 | U3（2026-12-01，功能新增） | `0.2.3-alpha.2` | `dsh-sticky-user-bubble` 增加设置 → 通用总开关（默认开启）：关闭后不渲染 layer/host、不绑定 Session/Chat、不注册测量监听；偏好存 `localStorage` 并跨标签页同步。单测 34/34、打包 8 文件；隔离宿主 + 无头 Chrome 实测开关前/关闭/恢复三态与 0 控制台报错。发布 `0.7.0`（三项核对通过） |
 | U2（2026-11-26，遮挡修复） | `0.2.3-alpha.2` | 用户报告会话面板被吸顶气泡遮挡。定位：面板是 0.2.3 新增的 `aside[data-session-panel]`（`docked`/`overlay`），`overlay` 形态在会话内容层，吸顶气泡在 `shell.overlay`（z-index 20）必然盖住它；1180×713 实测相交 2520px²。修复在 `dsh-sticky-user-bubble`：相交时左移到面板左侧（8px 间隙，不越正文列左边界），放不下则隐藏，面板关闭恢复；`docked` 不触发。隔离宿主实测 1512/1180/900 三档 + 四档滚动位置全过，单测 30/30。已提交 `cec51b4`、发布 `0.6.0`（三项核对通过） |
@@ -51,7 +51,7 @@
 
 ---
 
-## 当前发布记录（截至 2026-12-01）
+## 当前发布记录（截至 2026-12-08）
 
 | 包 | 版本 | 发布线 |
 |---|---|---|
@@ -60,7 +60,7 @@
 | `dsh-extra-context` | `0.7.0` | `>=0.2.3-alpha.2 <0.2.4`（2026-12-01 发布，设置页拖拽排序；0.6.0 跨到本条发布线） |
 | `dsh-local-plugin-manager` | `0.6.0` | `>=0.2.2-alpha.2 <0.2.3` |
 | `dsh-auto-load-history` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
-| `dsh-chat-archive-manager` | `0.5.0` | `>=0.2.2-alpha.2 <0.2.3` |
+| `dsh-chat-archive-manager` | `0.6.1` | `>=0.2.3-alpha.2 <0.2.4`（2026-12-08 修复 0.2.3 上永久删除被误判不可用；0.6.0 跨到本条发布线） |
 | `dsh-sticky-user-bubble` | `0.7.0` | `>=0.2.3-alpha.2 <0.2.4`（2026-12-01 发布，设置 → 通用总开关；0.6.0 为会话面板让位） |
 | `dsh-mobile-compat` | `0.5.1` | `>=0.2.0-rc.2 <0.2.1` |
 | `dsh-mcp-workbench` | `0.2.0` | `>=0.2.2-alpha.2 <0.2.3`（2026-11-12 改造为官方 mcp-manager UI；2026-11-09 首发 `0.1.0`；原名 `dsh-mcp-console`） |
@@ -86,6 +86,8 @@
 - `npm run publish:check`：82/82 单测 + 打包 9 文件。
 
 **未覆盖**：live（本进程打开过）会话的 quiescence 删除路径未在真机重跑；形状探针 `sessionQuiescenceSupported:true` 已确认服务级与实例级契约成立。
+
+**发布**：`0.6.1` 已按 tag 驱动 OIDC 发布（`dsh-chat-archive-manager-v0.6.1`），三项判据通过：registry 版本、`dist.attestations` 的 SLSA provenance、GitHub Release；本地与远端 tag 命名空间一致。
 
 ## V1：`0.2.3-alpha.3` 同线例行核对（2026-12-02）
 
