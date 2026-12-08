@@ -53,7 +53,7 @@ printf 'npm:%s\\n' "$*" >> "\${FAKE_INVOCATION_LOG:?}"
 test('installer accepts every verified version and runs the complete gate before profile add', async () => {
   // 清单里的每个版本都要走“无警告 + 完整闸门”分支；漏同步 install.sh 的
   // DSH_VERIFIED_VERSIONS 会让它退化成“带警告运行”。
-  for (const version of ['0.2.3-alpha.2+local.1']) {
+  for (const version of ['0.2.3-alpha.2+local.1', '0.2.3-alpha.4+local.1']) {
     const fixture = await runInstaller(version)
     try {
       assert.equal(fixture.result.status, 0, fixture.result.stderr)
@@ -70,8 +70,8 @@ test('installer accepts every verified version and runs the complete gate before
 })
 
 test('installer warns for an unverified version within the compatible line', async () => {
-  // 0.2.3-alpha.3 在下界之上、线内，但没有逐版本核对过 → 只警告、仍然安装。
-  const fixture = await runInstaller('0.2.3-alpha.4')
+  // 0.2.3-alpha.5 在下界之上、线内，但没有逐版本核对过 → 只警告、仍然安装。
+  const fixture = await runInstaller('0.2.3-alpha.5')
   try {
     assert.equal(fixture.result.status, 0, fixture.result.stderr)
     assert.equal(fixture.result.stderr.includes('尚未列入逐版本验证清单'), true)

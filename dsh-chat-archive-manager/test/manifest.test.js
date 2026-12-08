@@ -29,7 +29,7 @@ test('declares a publishable dual Host and browser bundle', () => {
     policy: 'compatible-release-line',
     package: '@deepseek-ai/dsh',
     range: '>=0.2.3-alpha.2 <0.2.4',
-    verifiedVersions: ['0.2.3-alpha.2', '0.2.3-alpha.3'],
+    verifiedVersions: ['0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4'],
     futureVersionsRequireCapabilityChecks: true
   })
   assert.equal(manifest.dshCompatibility.range, DSH_COMPATIBILITY_RANGE)
@@ -55,7 +55,8 @@ test('keeps the runtime gate inert outside the verified release line', () => {
     supported: true, verified: true, normalized: '0.2.3-alpha.2'
   })
   assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.5').verified, false, 'an unaudited prerelease only warns')
   assert.equal(classifyDshVersion('0.2.3-beta.1').supported, true, 'beta is above an alpha floor')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true, 'rc is above an alpha floor')
   assert.equal(classifyDshVersion('0.2.3-rc.1').verified, false, 'not individually audited on this line')

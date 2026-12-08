@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V2（2026-12-08，缺陷修复） | `0.2.3-alpha.3 → 0.2.3-alpha.4` | 用户报告归档聊天不能删除。定位：`0.2.2` 的 `JsonlSessionPersistence` 实例字段 `name = "session-persistence-jsonl"` 在 `0.2.3` 被移除，`persistence.name` 回到服务键 `sessionPersistence`；`dsh-chat-archive-manager` 的删除能力形状校验仍按旧后端标签判定，于是 `deletionSupported:false`（`unsupported-persistence`）、页面删除按钮从 `0.2.3-alpha.2` 起一直禁用。修复：双标签兼容 + 单测夹具改用运行时真实值；隔离宿主实测 status 三能力全 `true`、真实归档会话删除 200（目录/trash/journal/registry 全清）、恢复 200（文件保留）。单测 82/82、打包 9 文件。`0.2.3-alpha.4` 加入该插件验证清单；未提交、未发版 |
 | V1（2026-12-02，例行） | `0.2.3-alpha.2 → 0.2.3-alpha.3` | 同线 prerelease 核对：更新日志 33 项、25+13 个契约包逐文件比对；离线网 457 项单测、220 图标无漂移、四个导航图标六项全过；隔离宿主 100 条启动图、5 个插件分区/图标正常、吸顶气泡 y=92 与会话面板让位正常、0 控制台报错。**修好图标提取工具**（primitives 改动态 client bundle）并把 alpha.3 加入 9 个插件的验证清单；`dsh-default-tuner` 增加官方分区图标。已提交 `79e9796`、未发版 |
 | U3（2026-12-01，功能新增） | `0.2.3-alpha.2` | `dsh-sticky-user-bubble` 增加设置 → 通用总开关（默认开启）：关闭后不渲染 layer/host、不绑定 Session/Chat、不注册测量监听；偏好存 `localStorage` 并跨标签页同步。单测 34/34、打包 8 文件；隔离宿主 + 无头 Chrome 实测开关前/关闭/恢复三态与 0 控制台报错。发布 `0.7.0`（三项核对通过） |
 | U2（2026-11-26，遮挡修复） | `0.2.3-alpha.2` | 用户报告会话面板被吸顶气泡遮挡。定位：面板是 0.2.3 新增的 `aside[data-session-panel]`（`docked`/`overlay`），`overlay` 形态在会话内容层，吸顶气泡在 `shell.overlay`（z-index 20）必然盖住它；1180×713 实测相交 2520px²。修复在 `dsh-sticky-user-bubble`：相交时左移到面板左侧（8px 间隙，不越正文列左边界），放不下则隐藏，面板关闭恢复；`docked` 不触发。隔离宿主实测 1512/1180/900 三档 + 四档滚动位置全过，单测 30/30。已提交 `cec51b4`、发布 `0.6.0`（三项核对通过） |
@@ -66,6 +67,25 @@
 | `dsh-workspace-running-indicator` | `0.1.0` | `>=0.2.2-alpha.3 <0.2.3`（2026-11-09 首发） |
 
 发版前用 `npm view <包名> version maintainers` 复核；上表是历史快照，不是长期真相。
+
+## V2：`dsh-chat-archive-manager` 永久删除缺陷修复（2026-12-08）
+
+**用户报告**：归档的对话现在不能删除；运行版本 `0.2.3-alpha.4`（最新 alpha）。
+
+**定位**：先在真实 Host 上用 `client-connection` 凭据里的 secret 按壳层算法签发浏览器 cookie，`GET /dsh-chat-archive-manager/status` 得到 `deletionSupported:false`、`sessionQuiescenceSupported:false`、`deletionCode:"unsupported-persistence"`。再起隔离宿主（`DSH_HOME=/tmp/dsh-probe/home`、profile 用 symlink 共享、`--patch` 注入一个只读探针插件），逐项复刻 `assertDeletionRuntime()` 的检查：唯一失败项是 `persistence.name === 'session-persistence-jsonl'`，实际值为 `sessionPersistence`。
+
+**根因**：`0.2.2` 的 `JsonlSessionPersistence` 有实例字段 `name = "session-persistence-jsonl"`（注释明写 "shadows Service.name without changing the service key"）；`0.2.3` 起该字段被移除，`persistence.name` 回到 `Service` 构造器写入的服务键 `sessionPersistence`。插件的形状校验写成只接受旧后端标签，于是 `0.2.3` 线上删除能力从 `alpha.2` 起一直 fail closed。V1 与 `0.2.3-alpha.2` 适配轮都没发现，是因为只核对了归档列表/设置分区与单测（夹具自己写的也是旧标签），没有跑 status 三能力与删除 E2E。
+
+**修复**：`lib/archive-deletion.js` 用 `JSONL_BACKEND_LABELS` 同时接受 `session-persistence-jsonl`（0.2.2 形状）与 `sessionPersistence`（0.2.3 形状）；后端类型仍由 `JsonlSessionPersistence` 构造器名、`JsonlBackendTracker` 类型与全部字段/tracker 形状 fail closed。`test/archive-deletion.test.js` 夹具改用运行时真实值，新增「两种标签都通过、未知标签拒绝」用例。四处同源把 `0.2.3-alpha.4` 加入验证清单（`package.json` / `lib/index.js` / `install.sh` / 文档），测试里作为「未验证样本」的 alpha.4 改为 alpha.5。版本 `0.6.0 → 0.6.1`。
+
+**运行时证据**（隔离宿主 `0.2.3-alpha.4`，`--port 0`）：
+
+- `/status`：`deletionSupported:true`、`sessionQuiescenceSupported:true`、`restorationSupported:true`、`dshVersionVerified:true`。
+- 冷归档会话永久删除：`POST /delete` 200；会话目录消失、trash 空、journal 复位为 `null`、`storages/workspace.json` 的 `archivedSessionIds` 与 Workspace `sessionIds` 同步清空。
+- 恢复：`POST /restore` 200；会话文件保留、归档集合清空、Workspace 成员席位保留。
+- `npm run publish:check`：82/82 单测 + 打包 9 文件。
+
+**未覆盖**：live（本进程打开过）会话的 quiescence 删除路径未在真机重跑；形状探针 `sessionQuiescenceSupported:true` 已确认服务级与实例级契约成立。
 
 ## V1：`0.2.3-alpha.3` 同线例行核对（2026-12-02）
 

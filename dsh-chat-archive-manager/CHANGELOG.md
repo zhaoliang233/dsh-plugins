@@ -1,5 +1,17 @@
 # 变更记录
 
+## [0.6.1] - 2026-12-08
+
+### 修复
+
+- **永久删除在 `0.2.3` 发布线上被误判为不可用**：`0.2.2` 的 `JsonlSessionPersistence` 用实例字段 `name = "session-persistence-jsonl"` 覆盖 `Service.name`，`0.2.3` 起该字段被移除，`persistence.name` 回到服务键 `sessionPersistence`。删除能力的形状校验仍按旧后端标签判定，导致 `deletionSupported` 在 `0.2.3-alpha.2` 起一直为 `false`、页面删除按钮禁用（`unsupported-persistence`）。现在同时接受后端标签与服务名，后端类型仍由构造器名、tracker 形状与全部字段检查判定；单测夹具改用运行时真实值并钉住两种标签。
+- 把 `0.2.3-alpha.4` 加入逐版本验证清单（`package.json` / `lib/index.js` / `install.sh` / 文档四处同源）。
+
+### 验证
+
+- 单测 82/82（新增标签兼容与未知标签 fail closed 用例）、`npm run publish:check` 全绿。
+- 隔离宿主（`0.2.3-alpha.4`）实测：`/status` 三能力全为 `true`、`dshVersionVerified:true`；真实归档会话永久删除返回 200，会话目录、trash 与 journal 均清理干净，registry 归档集合与 Workspace 成员同步移除；恢复返回 200，会话文件保留、归档集合清空。
+
 ## [0.6.0] - 2026-11-26
 
 ### 变更

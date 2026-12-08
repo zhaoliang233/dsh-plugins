@@ -19,6 +19,8 @@
 
 **`0.2.3-alpha.3`（2026-12-02，同线例行）**：`AgentRegistry`/`detachEntered` 仍在；`dsh-session-format` 只改类型，`dsh-session-persistence-jsonl` 只把 header 的 `origin` 扩成 `'subagent' | 'side'`，删除事务读取的 header/事件格式未变；`dsh-atomic-write` 的 `withFileLock`/`writeFileAtomic` 仍在。设置分区与导航图标正常渲染，隔离宿主归档列表 2 条。单测 81/81。**永久删除/恢复事务未在真机重跑**（L3，按用户数据留待单独验收）。
 
+**`0.2.3-alpha.4`（2026-12-08，真实缺陷修复）**：用户报告归档聊天无法删除。隔离宿主探针逐项核对 `assertDeletionRuntime()` 后发现唯一失败项是 `persistence.name`：`0.2.2` 的 `JsonlSessionPersistence` 用实例字段 `name = "session-persistence-jsonl"` 覆盖 `Service.name`（后端标签），**`0.2.3` 起该字段被移除**，`persistence.name` 回到服务键 `sessionPersistence`；旧断言按后端标签判定，于是 `deletionSupported` 从 `0.2.3-alpha.2` 起一直为 `false`（页面显示"永久删除只支持当前插件已验证的 JSONL 会话存储契约"、按钮禁用），`sessionQuiescenceSupported` 也随之 `false`。alpha.2/alpha.3 两轮都没发现，是因为只核对了归档列表/设置分区、没看 status 三能力，也没有重跑删除 E2E。修复：`JSONL_BACKEND_LABELS` 同时接受 `session-persistence-jsonl`（0.2.2 形状）与 `sessionPersistence`（0.2.3 形状），后端类型仍由构造器名、tracker 类型与全部字段检查 fail closed；单测夹具改用运行时真实值，并新增"两种标签都通过、未知标签拒绝"用例。其余删除事务私有 ABI（`WorkspaceRegistry` 缓存/方法、tracker 的 `openHandles`/`writers`/`pending`、`migrationPreparations`/`coldLogMemo`、`unarchiveSession` 与 `session-unarchiving` 事件）在 alpha.4 上逐项成立。隔离宿主实测：`/status` 三能力全 `true`、`dshVersionVerified:true`；真实归档会话永久删除 200，会话目录、trash、journal、registry 归档集合与 Workspace 成员同步清理；恢复 200，会话文件保留。单测 82/82。
+
 - 运行时的版本分类（`classifyDshVersion`）与 `install.sh` 的 `is_compatible_dsh_version()` 语义逐字对应，且都从**发布线 + 下界**派生：`lib/index.js` 是 `DSH_RELEASE_LINE` + `DSH_RELEASE_FLOOR` + `PRERELEASE_CHANNELS`，`install.sh` 是同样的常量加一份 `prerelease_rank()`。`0.2.2` 与 `0.2.2-{alpha,beta,rc}.N` 里够到或高于 `alpha.2` 的版本在范围内，其余不在。status 里回传 `dshVersion`/`dshVersionVerified` 供页面提示。
   **下界不是 alpha 时不能沿用旧的写法**：`channel !== 'alpha' || seq >= 1` 会把 `0.2.1-alpha.9`/`0.2.1-beta.9`/`0.2.1-rc.1` 全判成兼容，必须做 channel 优先级比较。反过来**下界是 alpha 时同样不能把下界写进正则**：`0.2.2-alpha.0`/`0.2.2-alpha.1` 低于 `alpha.2` 必须被挡住，而同线内的 `beta`/`rc`（如 `0.2.2-rc.1`）都高于 alpha 下界、必须在门内——只有"发布线 + `{channel, sequence}` 下界"这一组常量能同时表达这两边。
 
@@ -129,10 +131,10 @@ npm publish --dry-run
 ./install.sh
 ```
 
-最近一次完整 E2E 在 `0.2.1-alpha.2`（2026-10-10，隔离 HOME；轮次 A 38/38 + 轮次 B 20/20）；`0.2.2-alpha.2`（2026-10-28）只做了隔离宿主路由与 GUI 渲染复核：`/status` 200、三能力 true、设置页分区渲染、0 控制台报错。完整 E2E 表与逐步数据见 `docs/compat-log.md` 的 J3 / 隔离宿主轮次。
+最近一次删除/恢复 E2E 在 `0.2.3-alpha.4`（2026-12-08，隔离 HOME）：`/status` 三能力全 `true`；真实归档会话永久删除 200，会话目录、trash、journal、registry 归档集合与 Workspace 成员同步清理；恢复 200，会话文件保留、归档集合清空。更早的完整 E2E 在 `0.2.1-alpha.2`（2026-10-10，隔离 HOME；轮次 A 38/38 + 轮次 B 20/20）。完整 E2E 表与逐步数据见 `docs/compat-log.md` 的 J3 / 隔离宿主轮次。
 
 - 客户端测试：`test/client.test.js`（25 例）覆盖 slot 注册、渲染结构、核心 service 不被改写、分组/排序/cutoff 边界（含「所有时间」无界 cutoff）、两种候选筛选、`currentSessionId()` 两代解析、三个批处理执行器；`test/client-batch-flow.test.js`（11 例）覆盖条件→预览→执行→撤销、所有时间、当前会话排除/勾选纳入、50 条确认闸门、批量删除无撤销；`test/client-interoperability.test.js` 校验 bundle 与核心契约互操作。
-- Host 测试：`test/archive-deletion.test.js`（23 例）守护空闲 live 会话按 factory 顺序卸载、忙时零副作用、只读校验被拒时不卸载、校验末尾空闲复核；generation 回归三条（跟随运行代、v3+v4 整目录搬移、旧 journal 仍 quarantine）。
+- Host 测试：`test/archive-deletion.test.js`（24 例）守护空闲 live 会话按 factory 顺序卸载、忙时零副作用、只读校验被拒时不卸载、校验末尾空闲复核；持久化后端标签两代兼容与未知标签 fail closed；generation 回归三条（跟随运行代、v3+v4 整目录搬移、旧 journal 仍 quarantine）。
 - 真实 GUI 必须覆盖：状态/boot graph、旧 archive Workspace 已移除、Settings 分区与图标、页面标题/计数、分组/排序/搜索/折叠、批量归档与批量删除三步流程、50 条确认闸门、执行进度/中止/结果、恢复与永久删除确认、窄视口弹窗。视觉项以真机为准；纯逻辑项由上面的单测覆盖。
 
 ## 发布与安装路线

@@ -262,7 +262,9 @@ test('runtime version gate stays inert outside the audited release line', async 
   assert.equal(classifyDshVersion('0.2.3-alpha.0').supported, false, 'a lower alpha sequence is below the floor')
   // 线内更高的 prerelease 与正式版在门内，但未列入逐版本清单 → 只带警告运行。
   assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, true)
-  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, false)
+  assert.equal(classifyDshVersion('0.2.3-alpha.4').verified, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.5').supported, true)
+  assert.equal(classifyDshVersion('0.2.3-alpha.5').verified, false)
   assert.equal(classifyDshVersion('0.2.3-beta.1').supported, true, 'beta is above an alpha floor')
   assert.equal(classifyDshVersion('0.2.3-rc.1').supported, true, 'rc is above an alpha floor')
   assert.equal(classifyDshVersion('0.2.3-rc.1').verified, false, 'not individually audited on this line')

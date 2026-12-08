@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import test from 'node:test'
 
-import { ArchiveDeleteError, createArchiveDeletionService, protectDeletedSessions } from '../lib/archive-deletion.js'
+import {
+  ArchiveDeleteError,
+  assertDeletionRuntime,
+  createArchiveDeletionService,
+  protectDeletedSessions
+} from '../lib/archive-deletion.js'
 import { ArchiveRestoreError, createArchiveRestorationService } from '../lib/archive-restoration.js'
 
 class FakeWorkspace {
@@ -54,7 +59,9 @@ function fakePersistence(root, snapshots, options = {}) {
   const generation = options.generation ?? CURRENT_GENERATION
   return {
     constructor: { name: 'JsonlSessionPersistence' },
-    name: 'session-persistence-jsonl',
+    // 0.2.3 起 JsonlSessionPersistence 不再用实例字段覆盖 Service.name，
+    // 运行时这里是服务键；0.2.2 及更早才是后端标签。
+    name: options.name ?? 'sessionPersistence',
     root,
     compression: snapshots.some(snapshot => snapshot.header.path.endsWith('.zstd')) ? 'zstd' : 'none',
     tracker: fakeTracker(),
@@ -204,6 +211,26 @@ async function fixture({ compressed = false, generation = CURRENT_GENERATION, si
     dshHome: join(root, 'dsh-home')
   }
 }
+
+test('accepts the 0.2.3 service name and the earlier backend label', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dac-persistence-label-'))
+  try {
+    for (const name of ['sessionPersistence', 'session-persistence-jsonl']) {
+      const { ctx } = fakeContext({
+        sessionId: 'session-1',
+        persistence: fakePersistence(root, [], { name })
+      })
+      assert.equal(assertDeletionRuntime(ctx).persistence.name, name)
+    }
+    const { ctx } = fakeContext({
+      sessionId: 'session-1',
+      persistence: fakePersistence(root, [], { name: 'sessionPersistenceSqlite' })
+    })
+    assert.throws(() => assertDeletionRuntime(ctx), error => error.code === 'unsupported-persistence')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
 
 test('permanently deletes one cold archived JSONL session', async () => {
   const data = await fixture()

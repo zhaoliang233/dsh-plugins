@@ -17,6 +17,10 @@ const TRASH_DIRECTORY = '.dsh-archived-chats-trash'
 const CANONICAL_LOG_PATTERN = /^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$/u
 const TRANSACTION_PHASES = new Set(['prepared', 'clearing', 'committed'])
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+// 0.2.2 的 JsonlSessionPersistence 用实例字段 `name = "session-persistence-jsonl"`
+// 覆盖 Service.name（后端标签）；0.2.3 起该字段被移除，`name` 回到服务键
+// `sessionPersistence`。后端类型由构造器名与其余字段形状判定，这里只放宽标签。
+const JSONL_BACKEND_LABELS = ['session-persistence-jsonl', 'sessionPersistence']
 // Bounded wait for one already-cancelled agent to settle. The driver abort is
 // synchronous, so this only covers a slow teardown; exceeding it leaves the
 // session live and the delete refused rather than half-unloaded.
@@ -164,7 +168,7 @@ export function assertDeletionRuntime(ctx) {
   if (registry.constructor?.name !== 'WorkspaceRegistry'
     || persistence.constructor?.name !== 'JsonlSessionPersistence'
     || tracker?.constructor?.name !== 'JsonlBackendTracker'
-    || persistence.name !== 'session-persistence-jsonl'
+    || !JSONL_BACKEND_LABELS.includes(persistence.name)
     || typeof persistence.root !== 'string'
     || (persistence.compression !== 'none' && persistence.compression !== 'zstd')
     || !(tracker.openHandles instanceof Set)

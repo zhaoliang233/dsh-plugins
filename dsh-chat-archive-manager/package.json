@@ -1,6 +1,6 @@
 {
   "name": "dsh-chat-archive-manager",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -36,7 +36,8 @@
     "range": ">=0.2.3-alpha.2 <0.2.4",
     "verifiedVersions": [
       "0.2.3-alpha.2",
-      "0.2.3-alpha.3"
+      "0.2.3-alpha.3",
+      "0.2.3-alpha.4"
     ],
     "futureVersionsRequireCapabilityChecks": true
   },
