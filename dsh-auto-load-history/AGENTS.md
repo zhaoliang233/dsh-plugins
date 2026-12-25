@@ -51,6 +51,8 @@ slot 是**契约内**的公开路径；读 `uiWorkspace.selection`（persistent 
 
 **`0.2.2-rc.2`（2026-11-12）**：`dsh-api-session-controller` 新增 `loadOlder({ deferConsumption })` / `consumeOlder()` / `SessionSnapshot.historyLoadStatus`（以及 `historyWasPartial`）；`loadThrough`/`hasMore`/`prependWindow` 仍在。本插件改为「取页与提交分离」的 rc.2 路径，旧版本走原路径（能力探测，不看版本号）。单测 40/40（新增 2 条延迟分页用例 + 状态机判定）。**未覆盖**：真机长会话的帧间隔与锚点实测（需要真实长会话；rc.2 路径的首次实测数据留到日常使用或下一轮 GUI 验收补）。
 
+**`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。目标 `dsh-api-session-controller` 已移除服务端 `session/page`、改由 `session/events` 分页，但客户端 `ISession.loadOlder({ deferConsumption })` / `consumeOlder()` / `loadThrough(seq)` / `historyLoadStatus` / `hasMore` 仍在；`conversation.session.header.actions`、`settings.general.item`、`[data-conversation-scroll]` 与 `data-chat-anchor-key` 仍在。业务代码未改，只换版本门、测试与文档。单测 40/40、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主启动图含本包，设置 → 通用中「会话历史」行可见、样式注入。**真实长会话已抽验**：隔离副本打开「将 dsh-default-tuner 标记弃用并清理配置」会话并等待补齐，`[data-chat-flow]` 达 133 行、顶部「加载更早」按钮消失，期间无 JS 异常。**未覆盖**：四档视口下加载中途滚动的帧间隔与锚点微基准（旧缺口照旧）。
+
 **`0.3.0-rc.1`（2026-12-14，跨发布线）**：兼容线换成 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对 `0.3.0-rc.1`。逐包比对（0.2.3-alpha.4 → 0.3.0-rc.1）：`dsh-api-session-controller` 的 `loadOlder`/`consumeOlder`/`loadThrough`/`historyLoadStatus`/`hasMore`/`SessionSnapshot` 仍在，本版只把 `SessionSnapshot.removed` 改为可复位、transient chunk 不再标脏，不触及分页状态机；`conversation.session.header.actions` 槽、`settings.general.item` 与 `[data-conversation-scroll]` 未变。业务代码未改，只换版本门、测试与本文。单测 40/40、`publish:check` 通过；隔离宿主启动图含本包、设置「会话历史」行与样式注入正常、0 控制台报错。**未覆盖**：真机长会话的帧间隔与锚点实测。
 
 **`0.2.3-alpha.2`（2026-11-26，跨发布线）**：兼容线整体换成 `>=0.2.3-alpha.2 <0.2.4`，逐版本核对 `0.2.3-alpha.2`。契约复核：`loadThrough` / `loadOlder` / `hasMore` / `loadingOlder` / `consumeOlder` / `deferConsumption` / `historyLoadStatus` / `historyWasPartial` 与 `SessionSnapshot` 仍在；会话作用域 list slot `conversation.session.header.actions`（list/session）仍由 `dsh-client-ui-conversation` 声明并渲染；`settings.general.item` 与 `[data-conversation-scroll]` 未变。Host 半体仍是纯版本门（无路由、无 `requestRejection` 依赖）。单测 40/40、打包 8 文件全过。**未覆盖**：真机长会话的帧间隔与锚点实测（需要真实长会话）。
@@ -118,7 +120,7 @@ CSS 文本按核心 `TranscriptViewRow.module.css` / `PermissionRow.module.css` 
 
 ## 发布线
 
-`>=0.3.0-alpha.1 <0.3.1`。同线后续版本带警告运行，客户端能力检查（`loadThrough`/`loadOlder` 是否存在）是最终依据。`package.json#dshCompatibility`、`engines.dsh`、`install.sh` 版本门与本文必须同源，清单由 `test/manifest.test.js` 与 `test/host.test.js` 守卫。
+`>=0.4.0-alpha.1 <0.4.1`。同线后续版本带警告运行，客户端能力检查（`loadThrough`/`loadOlder` 是否存在）是最终依据。`package.json#dshCompatibility`、`engines.dsh`、`install.sh` 版本门与本文必须同源，清单由 `test/manifest.test.js` 与 `test/host.test.js` 守卫。
 
 版本门从常量派生：`DSH_RELEASE_LINE` + `DSH_RELEASE_FLOOR` + `PRERELEASE_CHANNELS`；`install.sh` 有等价 shell 版（含 `prerelease_rank()`）。跨线只改常量与清单，判定逻辑不动；下界是 prerelease 时用 channel 优先级比较，别退回 `channel !== 'alpha' || seq >= N`。
 
