@@ -2,6 +2,14 @@
 
 本文件记录本项目的所有重要变更。
 
+## [0.7.0] - 2026-12-25
+
+### 变更
+
+- **跨到 `0.4.0` 发布线**：兼容线从 `>=0.3.0-alpha.1 <0.3.1` 整体换成 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对 `0.4.0-alpha.1`；`0.3.0` 及更早版本留在 `0.6.x`，范围外继续 inert。
+- Workspace 不再暴露 `path`，改用 `defaultEnvironmentId` 与 `environments.mainDirectory()`，并按规范化后的真实路径识别受管目录；`/status` 增返 `environmentId`。
+- Host 拦截受管环境的 `environments.setResources()`，Client 拦截 `workspaces.updateEnvironment()`；隔离真实 GUI 新建通用会话成功，编辑受管工作区改名保存失败且原标题保持不变。单测 19/19。
+
 ## [0.6.0] - 2026-12-15
 
 ### 变更

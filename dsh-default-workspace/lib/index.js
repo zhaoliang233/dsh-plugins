@@ -6,11 +6,11 @@ export const PLUGIN_NAME = 'dsh-default-workspace'
 export const DEFAULT_WORKSPACE_TITLE = '通用会话'
 export const LEGACY_WORKSPACE_TITLE = '最近聊天'
 export const STATUS_PATH = '/dsh-default-workspace/status'
-export const DSH_COMPATIBILITY_RANGE = '>=0.3.0-alpha.1 <0.3.1'
+export const DSH_COMPATIBILITY_RANGE = '>=0.4.0-alpha.1 <0.4.1'
 /** 发布线本体；兼容线只覆盖这一个 patch 系列。 */
-export const DSH_RELEASE_LINE = '0.3.0'
+export const DSH_RELEASE_LINE = '0.4.0'
 /**
- * 兼容线下界（`0.3.0-alpha.1`）：同线内更小的 alpha 序列号低于下界，判为不支持；
+ * 兼容线下界（`0.4.0-alpha.1`）：同线内更小的 alpha 序列号低于下界，判为不支持；
  * 更高档位（beta/rc）与更高序列号在门内。跨线时改这三个常量即可，判定逻辑不用动。
  */
 export const DSH_RELEASE_FLOOR = { channel: 'alpha', sequence: 1 }
@@ -21,7 +21,7 @@ const PRERELEASE_CHANNELS = ['alpha', 'beta', 'rc']
  * 逐版本核对过契约的版本；必须与 `package.json#dshCompatibility.verifiedVersions`
  * 和 `install.sh` 的 `DSH_VERIFIED_VERSIONS` 同源。
  */
-export const VERIFIED_DSH_VERSIONS = ['0.3.0-rc.1']
+export const VERIFIED_DSH_VERSIONS = ['0.4.0-alpha.1']
 
 export function classifyDshVersion(version) {
   if (typeof version !== 'string') return { supported: false, verified: false }
@@ -181,23 +181,43 @@ export async function ensureManagedWorkspace(registry, options = {}) {
       throw new Error(`incompatible DSH Workspace registry: missing ${method}()`)
     }
   }
+  if (typeof registry.environments?.mainDirectory !== 'function'
+    || typeof registry.environments?.setResources !== 'function') {
+    throw new Error('incompatible DSH Workspace registry: missing environments API')
+  }
 
   const registryProbe = {
     id: '__dsh-default-workspace-capability-probe__',
+    defaultEnvironmentId: '__dsh-default-workspace-capability-probe__',
     async setTitle() {}
   }
   const disposeRegistryProbe = protectManagedWorkspace(registry, registryProbe, title)
   await disposeRegistryProbe()
+  await makeDirectory(managedPath, { recursive: true })
+  let physicalManagedPath = managedPath
+  try {
+    physicalManagedPath = resolve(await realpath(managedPath))
+  } catch {
+    // Virtual registries used by capability tests may not create the directory.
+  }
   const existingWorkspace = registry.list().find((item) => (
-    typeof item?.path === 'string' && resolve(item.path) === managedPath
+    typeof item?.defaultEnvironmentId === 'string' && [
+      managedPath,
+      physicalManagedPath
+    ].includes(resolve(registry.environments.mainDirectory(item.defaultEnvironmentId)))
   ))
 
-  await makeDirectory(managedPath, { recursive: true })
-
   const workspace = await registry.create(managedPath, title)
-  if (!workspace || typeof workspace.id !== 'string' || typeof workspace.path !== 'string'
+  if (!workspace || typeof workspace.id !== 'string' || typeof workspace.defaultEnvironmentId !== 'string'
     || typeof workspace.title !== 'string' || typeof workspace.setTitle !== 'function') {
     throw new Error('incompatible DSH Workspace entity returned by create()')
+  }
+  const workspaceDirectory = registry.environments.mainDirectory(workspace.defaultEnvironmentId)
+  if (typeof workspaceDirectory !== 'string') {
+    throw new Error('incompatible DSH Workspace entity: missing main directory')
+  }
+  if (![managedPath, physicalManagedPath].includes(resolve(workspaceDirectory))) {
+    throw new Error(`managed Workspace resolved to an unexpected directory: ${workspaceDirectory}`)
   }
   if (workspace.title !== LEGACY_WORKSPACE_TITLE && workspace.title !== title) {
     throw new Error(
@@ -248,12 +268,20 @@ export function protectManagedWorkspace(registry, workspace, title = DEFAULT_WOR
   if (typeof workspace?.setTitle !== 'function') {
     throw new Error('incompatible DSH Workspace entity: missing setTitle()')
   }
+  const environments = registry.environments
+  if (typeof environments?.setResources !== 'function' || typeof environments?.mainDirectory !== 'function') {
+    throw new Error('incompatible DSH Workspace registry: missing environments API')
+  }
+  if (typeof workspace.defaultEnvironmentId !== 'string') {
+    throw new Error('incompatible DSH Workspace entity: missing defaultEnvironmentId')
+  }
 
   const key = Symbol(PLUGIN_NAME)
   const baseInsertBefore = originalMethod(registry, 'insertBefore')
   const workspaceTarget = interceptorTarget(workspace)
   const originalSetTitleDescriptor = Object.getOwnPropertyDescriptor(workspaceTarget, 'setTitle')
   const managedId = workspace.id
+  const managedEnvironmentId = workspace.defaultEnvironmentId
   let createTail = Promise.resolve()
   let disposed = false
 
@@ -290,6 +318,12 @@ export function protectManagedWorkspace(registry, workspace, title = DEFAULT_WOR
         return Promise.resolve(registry.list().map(item => item.id))
       }
       return next(workspaceId, beforeWorkspaceId)
+    }))
+    cleanups.push(interceptMethod(environments, 'setResources', key, 10, (next, environmentId, resources) => {
+      if (environmentId === managedEnvironmentId) {
+        return Promise.reject(new Error(`the managed Workspace “${title}” cannot change its folders`))
+      }
+      return next(environmentId, resources)
     }))
     workspaceTarget.setTitle = patchedSetTitle
     if (workspaceTarget.setTitle !== patchedSetTitle) throw new Error('setTitle replacement was ignored')
@@ -343,6 +377,7 @@ export async function applyCompatibleRuntime(ctx) {
   const managedPath = defaultWorkspacePath()
   const ensured = await ensureManagedWorkspace(ctx.workspaceRegistry, { path: managedPath })
   const workspace = ensured.workspace
+  const managedDirectory = ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
 
   ctx.effect(
     () => protectManagedWorkspace(ctx.workspaceRegistry, workspace),
@@ -352,7 +387,8 @@ export async function applyCompatibleRuntime(ctx) {
   registerStatusRoute(ctx, {
     ok: true,
     workspaceId: workspace.id,
-    path: workspace.path,
+    environmentId: workspace.defaultEnvironmentId,
+    path: managedDirectory,
     title: workspace.title,
     // 0.1.7 起核心自带 `workspaceRegistry.initializeDefault()`：只有「registry 与会话历史
     // 都为空」时才会自动建一个标题「默认工作区」的 Workspace（目录取
@@ -362,7 +398,7 @@ export async function applyCompatibleRuntime(ctx) {
     coreDefaultWorkspace: typeof ctx.workspaceRegistry?.initializeDefault === 'function'
   })
 
-  ctx.logger?.info?.(`${PLUGIN_NAME}: managed Workspace ready at ${workspace.path}`)
+  ctx.logger?.info?.(`${PLUGIN_NAME}: managed Workspace ready at ${managedDirectory}`)
 }
 
 export async function applyForVersion(ctx, version) {

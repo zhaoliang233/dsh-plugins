@@ -133,6 +133,7 @@ function statusResponse(overrides = {}) {
       return {
         ok: true,
         workspaceId: 'stale-managed-id',
+        environmentId: 'environment-managed',
         path: '/managed',
         title: '通用会话',
         ...overrides
@@ -164,6 +165,7 @@ test('registers a dedicated general-session action without replacing native New 
   const calls = []
   const workspace = {
     workspaceId: 'managed',
+    defaultEnvironmentId: 'environment-managed',
     path: '/managed',
     title: '通用会话',
     sessionIds: []
@@ -183,10 +185,13 @@ test('registers a dedicated general-session action without replacing native New 
     async insertBefore(id, beforeId) {
       calls.push(['move', id, beforeId])
     },
+    async updateEnvironment(id, resources) {
+      calls.push(['updateEnvironment', id, resources])
+    },
     async refresh() {}
   }
   const originalDescriptors = Object.fromEntries(
-    ['rename', 'delete', 'insertBefore'].map((name) => [
+    ['rename', 'delete', 'insertBefore', 'updateEnvironment'].map((name) => [
       name,
       Object.getOwnPropertyDescriptor(workspacesTarget, name)
     ])
@@ -268,7 +273,12 @@ test('registers a dedicated general-session action without replacing native New 
       () => workspaces.insertBefore('managed', 'project'),
       /不能执行此操作/
     )
+    await assert.rejects(
+      () => workspaces.updateEnvironment('environment-managed', [{ kind: 'dir', path: '/elsewhere' }]),
+      /不能执行此操作/
+    )
     assert.equal(calls.some(call => call[0] === 'move'), false)
+    assert.equal(calls.some(call => call[0] === 'updateEnvironment'), false)
 
     harness.cleanup()
     assert.equal(uiWorkspace.startSession, nativeStartSession)
@@ -289,13 +299,20 @@ test('does not start a managed session after disposal', async () => {
     list: {
       getSnapshot() {
         return {
-          items: [{ workspaceId: 'managed', path: '/managed', title: '通用会话', sessionIds: [] }]
+          items: [{
+            workspaceId: 'managed',
+            defaultEnvironmentId: 'environment-managed',
+            path: '/managed',
+            title: '通用会话',
+            sessionIds: []
+          }]
         }
       }
     },
     async rename() {},
     async delete() {},
     async insertBefore() {},
+    async updateEnvironment() {},
     async refresh() {}
   }
   const uiWorkspace = {
@@ -328,7 +345,8 @@ test('fails closed when the current navigation capability is unavailable', () =>
     list: { getSnapshot() { return { items: [] } } },
     async rename() {},
     async delete() {},
-    async insertBefore() {}
+    async insertBefore() {},
+    async updateEnvironment() {}
   }
   const { plugin } = createPlugin()
   const harness = createContext(workspaces, {})
@@ -344,7 +362,8 @@ test('rolls back partial client patches when policy installation fails', () => {
     list: { getSnapshot() { return { items: [] } } },
     async rename() {},
     async delete() {},
-    async insertBefore() {}
+    async insertBefore() {},
+    async updateEnvironment() {}
   }
   const originalRename = workspaces.rename
   const originalDelete = workspaces.delete
@@ -379,6 +398,7 @@ test('resolves icons by capability so both the numeric and the tier-word naming 
         async rename() {},
         async delete() {},
         async insertBefore() {},
+        async updateEnvironment() {},
         async refresh() {}
       }
       const { plugin, render, reset, types } = createPlugin({ icons })
@@ -413,6 +433,7 @@ test('installs and removes dedicated sidebar styles', async () => {
     async rename() {},
     async delete() {},
     async insertBefore() {},
+    async updateEnvironment() {},
     async refresh() {}
   }
   const fixture = createStyleDocument()

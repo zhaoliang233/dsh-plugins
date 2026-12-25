@@ -6,7 +6,9 @@
 
 ## 逐版本核对记录
 
-当前兼容线 `>=0.3.0-alpha.1 <0.3.1`；逐版本证据见 `docs/compat-log.md` 的 J5 / J1 与 N2 等轮次。
+当前兼容线 `>=0.4.0-alpha.1 <0.4.1`；逐版本证据见 `docs/compat-log.md` 的 J5 / J1 / N2 与本轮 V8 记录。
+
+**`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。目标 `dsh-workspace` 存储域升到 v3，`Workspace.path`/`Workspace.status()` 移除，目录改由 `registry.environments.mainDirectory(workspace.defaultEnvironmentId)` 读取；`ensureManagedWorkspace()` 按默认环境主目录（含真实路径规范化）识别既有受管 Workspace，并校验 `create()` 返回实体的 `defaultEnvironmentId` 与主目录。`protectManagedWorkspace()` 除 create/delete/insertBefore/setTitle 外，拦截 `registry.environments.setResources(managedEnvironmentId, …)` 拒绝修改受管文件夹；`/status` 增返 `environmentId`。Client 拦截列表加入 `workspaces.updateEnvironment(environmentId, resources)`，拒绝改受管默认环境或其他指向受管目录的环境，并按 `workspaceId`/`defaultEnvironmentId`/`path` 识别受管行；仍使用 `uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })` 与 `sidebar.footer.action`。单测 19/19、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主 `/status` 200 且返回环境 id、GUI 列出真实/受管 Workspace（受管「通用会话」可见）、点击「新建通用会话」实际新建并选中会话、设置面板含三个插件分区、0 控制台报错。GUI 实测还覆盖了编辑受管工作区的改名拦截：输入新标题保存后对话框显示「保存失败，请重试。」，工作区标题保持「通用会话」。**未覆盖**：GUI 改文件夹提交的错误提示（Host/Client 方法拦截与回滚由单测覆盖）。
 
 **`0.3.0-rc.1`（2026-12-14，跨发布线）**：兼容线换成 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对 `0.3.0-rc.1`。逐包比对：`dsh-workspace`、`dsh-api-workspace-controller`、`dsh-atomic-write` 代码逐字未变（只有 `package.json` 版本）；`Symbol.for('dsh.workspace-method-interceptors.v1')` dispatcher、`Workspace.setTitle`、`uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })` 与 `sidebar.footer.action` 槽仍在。业务代码未改。单测 19/19、`publish:check` 通过；隔离宿主 `/status` 200，GUI 里侧边栏「新建通用会话」入口正常渲染。**未覆盖**：真机点击建会话与受管 Workspace 保护。
 
@@ -21,7 +23,7 @@
 ## 结构
 
 - `lib/index.js`：Host 半体。创建或接纳受管目录，经 `ctx.workspaceRegistry` 命名“通用会话”、置顶并保护，注册 `/dsh-default-workspace/status`。
-- `client.js`：浏览器半体。在 `sidebar.footer.action` 注册“新建通用会话”，显式调用 `ctx.uiWorkspace.startSession(managedId)`；只补丁纯 `workspaces` Controller 的 `rename/delete/insertBefore` 做保护。注入的 `<style>` 必须打 `data-plugin="dsh-default-workspace"`（机制见根 `AGENTS.md`）。
+- `client.js`：浏览器半体。在 `sidebar.footer.action` 注册“新建通用会话”，显式调用 `ctx.uiWorkspace.startSession(managedId)`；补丁纯 `workspaces` Controller 的 `rename/delete/insertBefore/updateEnvironment` 做保护，并按 `workspaceId`/`defaultEnvironmentId`/`path` 识别受管行。注入的 `<style>` 必须打 `data-plugin="dsh-default-workspace"`（机制见根 `AGENTS.md`）。
 - `cordis.patch.yml`：插件自己的 `dsh.bundle` 配置层。
 - `install.sh` / `uninstall.sh`：调用官方 `dsh plugin --profile web add/remove` 管理 profile 依赖和 bundle 顺序。
 - `test/*.test.js`：Node 内置测试，覆盖 Host 注册表策略、旧标题接纳、独立入口、原生新会话不被替换和浏览器保护。
@@ -34,7 +36,7 @@
 - “新建通用会话”注册到 list slot `sidebar.footer.action`，稳定 ID `dsh-default-workspace.new-session`、order `100`；必须经 `ctx.slots.inject()` 等待 slot 声明，并同时适配 wide 与 56px rail；解析失败必须在按钮、rail Tooltip 和 aria-label 显示可重试错误状态，不能只写控制台。
 - 独立入口只用核心 `startSession(workspaceId, { clearPreviousDraft: false })`（0.2.1 起草稿语义才复用空白会话，**别**退化成单参数调用），不发明第二套会话归属；导航不能用 `workspaces`（纯 Workspace Controller，不承载会话导航）。
 - 核心把新 Workspace 插到列表首位，因此补丁 `workspaceRegistry.create` 后必须重新把默认 Workspace 置顶。
-- Host 保护覆盖当前 `>=0.3.0-alpha.1 <0.3.1` 发布线的公开 Workspace RPC 路径；Host 在任何目录、Workspace 或路由副作用前从真实 CLI package 执行运行时版本门，范围外或来源不可验证时保持 inert。版本门由 `DSH_RELEASE_LINE` + `DSH_RELEASE_FLOOR` 派生（跨线只改这几个常量），与 `package.json`/`engines.dsh`/`install.sh` 四处同源，由 `test/manifest.test.js` 守卫。
+- Host 保护覆盖当前 `>=0.4.0-alpha.1 <0.4.1` 发布线的公开 Workspace RPC 路径（含 0.4 的 `updateEnvironment` 所调用的 `environments.setResources`）；Host 在任何目录、Workspace 或路由副作用前从真实 CLI package 执行运行时版本门，范围外或来源不可验证时保持 inert。版本门由 `DSH_RELEASE_LINE` + `DSH_RELEASE_FLOOR` 派生（跨线只改这几个常量），与 `package.json`/`engines.dsh`/`install.sh` 四处同源，由 `test/manifest.test.js` 守卫。
 - Workspace 方法保护经 `Symbol.for('dsh.workspace-method-interceptors.v1')` 注册到可摘除 dispatcher；cleanup 只撤销本插件节点并恢复安装前的 own descriptor（原方法继承自 prototype 时必须 `delete` 实例 wrapper），避免遮蔽后续 HMR。
 - status route 显式声明 `auth: 'required'`，由壳层（0.2.3 起 Token/Connection）在 handler 前完成 trusted-host 与签名浏览器 cookie 认证；Client fetch 仍显式 `credentials: 'same-origin'`，不得向裸 loopback 请求暴露本机路径与运行时诊断。
 - `0.1.6-alpha.1` 没有行级 capabilities，受管行仍会显示核心菜单和拖动态；保护靠方法补丁，不靠隐藏 UI。

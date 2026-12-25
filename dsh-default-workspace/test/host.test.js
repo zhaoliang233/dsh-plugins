@@ -30,7 +30,7 @@ test('status snapshot reports whether core owns a default-Workspace initializer'
         effect: (factory) => factory()
       })
     }
-    await applyForVersion(ctx, '0.3.0-rc.1')
+    await applyForVersion(ctx, '0.4.0-alpha.1')
     return payload
   }
 
@@ -53,7 +53,8 @@ test('status snapshot reports whether core owns a default-Workspace initializer'
 class FakeWorkspace {
   constructor(id, path, title) {
     this.id = id
-    this.path = path
+    this.defaultEnvironmentId = `environment-${id}`
+    this._path = path
     this.title = title
     this.sessionIds = []
   }
@@ -63,9 +64,32 @@ class FakeWorkspace {
   }
 }
 
+class FakeEnvironments {
+  constructor(items) {
+    this.paths = new Map(items.map(item => [item.defaultEnvironmentId, item._path]))
+  }
+
+  require(id) {
+    if (!this.paths.has(id)) throw new Error(`unknown environment: ${id}`)
+    const resources = [{ kind: 'dir', path: this.paths.get(id) }]
+    return { id, resources, createdAt: 'now', updatedAt: 'now' }
+  }
+
+  mainDirectory(id) {
+    return this.require(id).resources[0].path
+  }
+
+  async setResources(id, resources) {
+    this.require(id)
+    this.paths.set(id, resources[0].path)
+    return { id, resources: [...resources], createdAt: 'now', updatedAt: 'now' }
+  }
+}
+
 class FakeRegistry {
   constructor(items = []) {
     this.items = items
+    this.environments = new FakeEnvironments(items)
     this.counter = items.length
   }
 
@@ -74,9 +98,10 @@ class FakeRegistry {
   }
 
   async create(path, title) {
-    const existing = this.items.find((item) => item.path === path)
+    const existing = this.items.find((item) => this.environments.mainDirectory(item.defaultEnvironmentId) === path)
     if (existing !== undefined) return existing
     const workspace = new FakeWorkspace(`workspace-${++this.counter}`, path, title)
+    this.environments.paths.set(workspace.defaultEnvironmentId, path)
     this.items.unshift(workspace)
     return workspace
   }
@@ -100,20 +125,20 @@ class FakeRegistry {
 }
 
 test('runtime version gate stays inert outside the audited release line', async () => {
-  assert.deepEqual(classifyDshVersion('0.3.0-rc.1+local'), {
-    supported: true, verified: true, normalized: '0.3.0-rc.1'
+  assert.deepEqual(classifyDshVersion('0.4.0-alpha.1+local'), {
+    supported: true, verified: true, normalized: '0.4.0-alpha.1'
   })
-  assert.equal(classifyDshVersion('0.3.0-alpha.2').supported, true)
-  assert.equal(classifyDshVersion('0.3.0-alpha.2').verified, false, 'same line but not individually verified')
-  assert.equal(classifyDshVersion('0.3.0-beta.1').supported, true, 'beta 档位高于 alpha 下界')
-  assert.equal(classifyDshVersion('0.3.0-rc.10').supported, true, '序列号按数值比较，不是字典序')
-  assert.equal(classifyDshVersion('0.3.0').supported, true, '正式版与 prerelease 同线')
-  assert.equal(classifyDshVersion('0.3.0').verified, false, '没核对过就不得自称已核对')
-  assert.equal(classifyDshVersion('0.3.0-alpha.0').supported, false, '兼容线下界之前必须挡住')
+  assert.equal(classifyDshVersion('0.4.0-alpha.2').supported, true)
+  assert.equal(classifyDshVersion('0.4.0-alpha.2').verified, false, 'same line but not individually verified')
+  assert.equal(classifyDshVersion('0.4.0-beta.1').supported, true, 'beta 档位高于 alpha 下界')
+  assert.equal(classifyDshVersion('0.4.0-alpha.10').supported, true, '序列号按数值比较，不是字典序')
+  assert.equal(classifyDshVersion('0.4.0').supported, true, '正式版与 prerelease 同线')
+  assert.equal(classifyDshVersion('0.4.0').verified, false, '没核对过就不得自称已核对')
+  assert.equal(classifyDshVersion('0.4.0-alpha.0').supported, false, '兼容线下界之前必须挡住')
   assert.equal(classifyDshVersion('0.2.3-alpha.4').supported, false, '上一发布线必须挡住')
   assert.equal(classifyDshVersion('0.2.3').supported, false)
   assert.equal(classifyDshVersion('0.1.7-rc.2').supported, false, 'previous release line is now outside')
-  assert.equal(classifyDshVersion('0.3.1-alpha.1').supported, false, '下一发布线必须挡住')
+  assert.equal(classifyDshVersion('0.4.1-alpha.1').supported, false, '下一发布线必须挡住')
 
   let sideEffects = 0
   await applyForVersion({
@@ -145,7 +170,7 @@ test('status route leaves authentication to the shell and adds no connection dep
       })
     }
   }
-  await applyForVersion(ctx, '0.3.0-rc.1')
+  await applyForVersion(ctx, '0.4.0-alpha.1')
   assert.deepEqual(injections, ['webServer'], '0.2.3 删除了 requestRejection，路由不再依赖 connection')
   assert.equal(payload.auth, 'required')
 })
@@ -237,6 +262,7 @@ test('rolls back partial registry patches when policy installation fails', async
   const originalCreate = registry.create
   const originalDelete = registry.delete
   const originalInsertBefore = registry.insertBefore
+  const originalSetResources = registry.environments.setResources
   const originalSetTitle = managed.setTitle
 
   Object.defineProperty(registry, 'delete', {
@@ -249,6 +275,7 @@ test('rolls back partial registry patches when policy installation fails', async
   assert.equal(registry.create, originalCreate)
   assert.equal(registry.delete, originalDelete)
   assert.equal(registry.insertBefore, originalInsertBefore)
+  assert.equal(registry.environments.setResources, originalSetResources)
   assert.equal(managed.setTitle, originalSetTitle)
 
   delete registry.delete
@@ -271,13 +298,20 @@ test('patches Cordis traceable proxies through their underlying service target',
   const managed = new FakeWorkspace('managed', '/managed', DEFAULT_WORKSPACE_TITLE)
   const registry = new FakeRegistry([managed])
   const originalDelete = registry.delete
+  const originalSetResources = registry.environments.setResources
   const originalSetTitle = managed.setTitle
   const restore = protectManagedWorkspace(traceable(registry), traceable(managed))
 
   assert.equal(await registry.delete(managed.id), false)
   await assert.rejects(() => managed.setTitle('renamed'), /cannot be renamed/)
+  await assert.rejects(
+    () => registry.environments.setResources(managed.defaultEnvironmentId, [{ kind: 'dir', path: '/elsewhere' }]),
+    /cannot change its folders/
+  )
+  assert.equal(registry.environments.mainDirectory(managed.defaultEnvironmentId), '/managed')
   await restore()
   assert.equal(registry.delete, originalDelete)
+  assert.equal(registry.environments.setResources, originalSetResources)
   assert.equal(managed.setTitle, originalSetTitle)
 })
 
@@ -288,14 +322,25 @@ test('protects the managed Workspace and keeps it pinned after creates', async (
   assert.equal(Object.hasOwn(registry, 'create'), false)
   assert.equal(Object.hasOwn(registry, 'delete'), false)
   assert.equal(Object.hasOwn(registry, 'insertBefore'), false)
+  assert.equal(Object.hasOwn(registry.environments, 'setResources'), false)
   assert.equal(Object.hasOwn(managed, 'setTitle'), false)
   const restore = protectManagedWorkspace(registry, managed)
   assert.equal(Object.hasOwn(registry, 'create'), true)
+  assert.equal(Object.hasOwn(registry.environments, 'setResources'), true)
   assert.equal(Object.hasOwn(managed, 'setTitle'), true)
 
   assert.equal(await registry.delete(managed.id), false)
   assert.equal(registry.list()[0].id, managed.id)
   await assert.rejects(() => managed.setTitle('renamed'), /cannot be renamed/)
+  await assert.rejects(
+    () => registry.environments.setResources(managed.defaultEnvironmentId, [{ kind: 'dir', path: '/elsewhere' }]),
+    /cannot change its folders/
+  )
+  const changedProjectEnvironment = await registry.environments.setResources(
+    project.defaultEnvironmentId,
+    [{ kind: 'dir', path: '/renamed-project' }]
+  )
+  assert.equal(changedProjectEnvironment.resources[0].path, '/renamed-project')
 
   await registry.create('/new-project', 'new-project')
   assert.equal(registry.list()[0].id, managed.id)
@@ -308,6 +353,7 @@ test('protects the managed Workspace and keeps it pinned after creates', async (
   assert.equal(Object.hasOwn(registry, 'create'), false)
   assert.equal(Object.hasOwn(registry, 'delete'), false)
   assert.equal(Object.hasOwn(registry, 'insertBefore'), false)
+  assert.equal(Object.hasOwn(registry.environments, 'setResources'), false)
   assert.equal(Object.hasOwn(managed, 'setTitle'), false)
   assert.equal(await registry.delete(managed.id), true)
 })

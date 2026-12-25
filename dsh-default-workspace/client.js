@@ -223,7 +223,7 @@ window.__ModuleLoader__.load({
       if (!workspaces?.list || typeof workspaces.list.getSnapshot !== 'function') {
         throw new Error('incompatible DSH workspaces service: missing list.getSnapshot()')
       }
-      for (const method of ['rename', 'delete', 'insertBefore']) {
+      for (const method of ['rename', 'delete', 'insertBefore', 'updateEnvironment']) {
         if (typeof workspaces[method] !== 'function') {
           throw new Error(`incompatible DSH workspaces service: missing ${method}()`)
         }
@@ -244,7 +244,8 @@ window.__ModuleLoader__.load({
             if (!response.ok) throw new Error('HTTP ' + response.status)
             const body = await response.json()
             if (!body || body.ok !== true || typeof body.workspaceId !== 'string'
-              || typeof body.path !== 'string' || body.title !== DEFAULT_WORKSPACE_TITLE) {
+              || typeof body.environmentId !== 'string' || typeof body.path !== 'string'
+              || body.title !== DEFAULT_WORKSPACE_TITLE) {
               throw new Error('invalid managed Workspace response')
             }
             return body
@@ -262,7 +263,9 @@ window.__ModuleLoader__.load({
 
       function findManagedWorkspace(status) {
         return workspaces.list.getSnapshot().items.find((item) =>
-          item.workspaceId === status.workspaceId || item.path === status.path)
+          item.workspaceId === status.workspaceId
+            || item.defaultEnvironmentId === status.environmentId
+            || item.path === status.path)
       }
 
       async function refreshWorkspaces() {
@@ -337,6 +340,15 @@ window.__ModuleLoader__.load({
         return await next(workspaceId, beforeWorkspaceId)
       }
 
+      async function interceptUpdateEnvironment(next, environmentId, resources) {
+        const status = await loadStatus()
+        if (environmentId === status.environmentId) throw new Error(PROTECTED_MESSAGE)
+        const owner = workspaces.list.getSnapshot().items.find((item) =>
+          item.defaultEnvironmentId === environmentId)
+        if (owner !== undefined && await managedAction(owner.workspaceId)) throw new Error(PROTECTED_MESSAGE)
+        return await next(environmentId, resources)
+      }
+
       const interceptorKey = Symbol(PLUGIN_NAME)
       ctx.effect(() => {
         const interceptorCleanups = []
@@ -344,6 +356,7 @@ window.__ModuleLoader__.load({
           interceptorCleanups.push(interceptMethod(workspaces, 'rename', interceptorKey, 10, interceptRename))
           interceptorCleanups.push(interceptMethod(workspaces, 'delete', interceptorKey, 10, interceptDelete))
           interceptorCleanups.push(interceptMethod(workspaces, 'insertBefore', interceptorKey, 10, interceptInsertBefore))
+          interceptorCleanups.push(interceptMethod(workspaces, 'updateEnvironment', interceptorKey, 10, interceptUpdateEnvironment))
         } catch (error) {
           for (const cleanup of interceptorCleanups.reverse()) cleanup()
           throw new Error('cannot install the managed Workspace client policy', { cause: error })
