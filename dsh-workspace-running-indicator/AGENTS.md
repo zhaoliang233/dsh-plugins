@@ -62,7 +62,9 @@ DSH `0.2.3-alpha.2` 的 `sidebar.workspaces` slot 只声明了 5 个子 slot，*
 | 归档集合 | `ctx.workspaces.list` 的 `archivedSessionIds` |
 | 未分组会话 | `sessions.list.ids` 中不属于任何 `sessionIds` 的那些 |
 
-**`uiSession.sessionStatus` 不是公开 catalog 里的服务**，所以不写进静态 `inject`，用动态 `ctx.inject(['uiSession', 'uiSession.sessionStatus'], …)` 等待就绪（0.2.3 起它是独立服务，必须与 `uiSession` 一起注入才可读）；拿不到时降级为只用 `sessions.list.byId[id].running`（只显示「进行中」），其余状态静默缺席。
+**`uiSession.sessionStatus` 不是公开 catalog 里的服务**，所以不写进静态 `inject`，用动态 `ctx.inject(['uiSession', 'uiSession:sessionStatus'], …)` 等待就绪（0.4 起关联服务键改用冒号；属性读取仍是 `ctx.uiSession.sessionStatus`）；拿不到时降级为只用 `sessions.list.byId[id].running`（只显示「进行中」），其余状态静默缺席。
+
+**`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对 `0.4.0-alpha.1`。目标 `dsh-client-ui-session-status` 的关联服务键改为 `uiSession:sessionStatus`（Cordis 0.4 仍临时兼容旧点号，但已列入后续移除），本插件动态注入改为 `['uiSession', 'uiSession:sessionStatus']`，属性读取保持 `ctx.uiSession.sessionStatus`。`sidebar.workspaces` 的工作区行仍用 `[role="treeitem"][data-row-key^="workspace:"]` / `aria-expanded`，`sessions.list`、`workspaces.list` 的 `sessionIds` 与 `archivedSessionIds`、`subagentCatalog` 投影仍在；`settings.section` 槽不变。单测 26/26、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主启动图含本包、样式注入、13 个真实 Workspace 行可渲染、0 控制台报错。**未重跑**：真实运行中/等待/未读状态下的指示器显示与 hover 让位（逻辑由单测覆盖）。
 
 **`0.3.0-rc.1`（2026-12-14，跨发布线）**：兼容线换成 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对 `0.3.0-rc.1`。逐包比对：`dsh-client-ui-session-status` 的 `sessionStatus` 服务未改名（只改注释与内部订阅），`dsh-client-ui-sidebar` 的改动是新增 `sidebar.panellist` 面板列表、未动 `sidebar.workspaces` 渲染，`[role="treeitem"][data-row-key^="workspace:"]` 与 `uiWorkspace`/`uiSession.sessionStatus` 动态注入路径仍在。业务代码未改。单测 26/26、`publish:check` 通过；隔离宿主样式注入、GUI 0 控制台报错。**2026-12-15 补验 done 态**：隔离拷贝真实 `sessions`/`storages`，用 `--patch` 探针调用 `ctx.sessionStatus.mark(任务会话, { type: 'unread' })`，收起「通用会话」行后插件指示器 `span[data-dsh-workspace-state="done"][data-state="done"]` 出现；展开后官方会话行 `data-state="done"`（「未读」）。**未覆盖**：运行中/等待处理状态的真机显示与 hover 让位。
 
@@ -107,7 +109,7 @@ completionUnread → done
 
 ## 版本门
 
-宿主实际版本用 `dsh --version` 取。本插件当前在 `0.3.0` 线、下界 `alpha.1`、verified `0.3.0-rc.1`。跨线只改五个常量（`DSH_COMPATIBILITY_RANGE`、`DSH_RELEASE_LINE`、`DSH_RELEASE_FLOOR`、`PRERELEASE_CHANNELS`、`VERIFIED_DSH_VERSIONS`）与 `install.sh` 的五个同名常量，判定逻辑不动。
+宿主实际版本用 `dsh --version` 取。本插件当前在 `0.4.0` 线、下界 `alpha.1`、verified `0.4.0-alpha.1`。跨线只改五个常量（`DSH_COMPATIBILITY_RANGE`、`DSH_RELEASE_LINE`、`DSH_RELEASE_FLOOR`、`PRERELEASE_CHANNELS`、`VERIFIED_DSH_VERSIONS`）与 `install.sh` 的五个同名常量，判定逻辑不动。
 
 **纯客户端插件的版本门只关 Host 半体**：client bundle 由 `dsh-client-modules` 按 `package.json#dsh.client` 直接进启动图，范围外照样在浏览器里跑。所以真正兜底的是 `client.js` 里的能力检查，改版时别以为 Host 门会顺手关掉 UI。
 
