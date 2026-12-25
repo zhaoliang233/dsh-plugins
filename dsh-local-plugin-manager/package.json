@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-plugin-manager",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -31,9 +31,9 @@
   "dshCompatibility": {
     "policy": "compatible-release-line",
     "package": "@deepseek-ai/dsh",
-    "range": ">=0.3.0-alpha.1 <0.3.1",
+    "range": ">=0.4.0-alpha.1 <0.4.1",
     "verifiedVersions": [
-      "0.3.0-rc.1"
+      "0.4.0-alpha.1"
     ],
     "futureVersionsRequireCapabilityChecks": true
   },
@@ -57,10 +57,10 @@
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.3.0-alpha.1 <0.3.1"
+    "dsh": ">=0.4.0-alpha.1 <0.4.1"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-atomic-write": "~0.3.0-rc.1",
+    "@deepseek-ai/dsh-atomic-write": "~0.4.0-alpha.1",
     "yaml": "^2.9.0"
   },
   "publishConfig": {
