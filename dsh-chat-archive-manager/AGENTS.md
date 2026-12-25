@@ -6,14 +6,24 @@
 
 ### 兼容发布线（工作区规则）
 
-兼容发布线 `>=0.3.0-alpha.1 <0.3.1`：**一个插件版本只服务它逐包核对过契约的那一条 DSH 发布线**，不为同一个版本维护跨线实现，也不把版本号当"能力开关"：
+兼容发布线 `>=0.4.0-alpha.1 <0.4.1`：**一个插件版本只服务它逐包核对过契约的那一条 DSH 发布线**，不为同一个版本维护跨线实现，也不把版本号当"能力开关"：
 
-- 范围外（`0.2.3` 及更早的发布线与 `0.3.1` 起，含 `0.3.1` 的 prerelease）保持 **inert**：不注册路由、不碰 registry、不做 legacy 迁移；`install.sh` 同样拒绝安装。上一线用户应留在上一线的插件版本。
-- 线内后续 prerelease（`0.2.2-alpha.|beta.|rc.N` 里够到或高于 `alpha.2` 的那些，以及 `0.2.2` 正式版）带警告运行，能力探测仍是权威判定：探测不到的能力各自 fail closed（501/503）并在页面上写明原因，其余功能照常——**绝不因为版本号让整页 404**。
+- 范围外（`0.3.0` 及更早的发布线与 `0.4.1` 起，含 `0.4.1` 的 prerelease）保持 **inert**：不注册路由、不碰 registry、不做 legacy 迁移；`install.sh` 同样拒绝安装。上一线用户应留在上一线的插件版本。
+- 线内后续 prerelease（`0.4.0-alpha.|beta.|rc.N` 里够到或高于 `alpha.1` 的那些，以及 `0.4.0` 正式版）带警告运行，能力探测仍是权威判定：探测不到的能力各自 fail closed（501/503）并在页面上写明原因，其余功能照常——**绝不因为版本号让整页 404**。
 - **`0.2.2-alpha.2`（2026-10-28，跨线，最小兼容修复）**：逐包规范化 diff 后，`dsh-workspace`、`dsh-api-workspace-controller`、`dsh-atomic-write` 与 0.2.1-rc.4 **逐字相同**；`dsh-session-persistence-jsonl` 只在 `list()` 结果里新增 `location` 字段；`dsh-agent-loop` 的 factory 卸载顺序与 0.2.1 同构（cancel 多一个 `keepInbox` 选项，插件调用只传 reason 仍合法）；`dsh-session` 新增的「announce 完成前只读」约束不在这条删除链路上。隔离 `DSH_HOME` + 0.2.2-alpha.2 宿主实测：`/dsh-chat-archive-manager/status` 返回 200，`deletionSupported:true`、`sessionQuiescenceSupported:true`、`restorationSupported:true`，说明 `SessionStore instanceof Map`、`detachEntered`、`inbox.hasPending`、`whenIdle`、`scope.dispose`、`handle.close` 这组私有探针全部在新版成立；设置页「归档管理」分区真实渲染、0 控制台报错。**业务代码未改**，本轮只换版本门与清单。**随后用户反馈设置菜单图标空白**（2026-10-29）：0.2.2 的图标是 sprite 壳，组件 `outerHTML` 只有 `<use href="#…">`，直接作 mask 会引用独立文档里不存在的符号；已改为优先从 `primitives.ICON_SYMBOLS` 还原自包含 SVG（`selfContainedNavIcon()`），旧线无该导出时退回 `outerHTML`。
 - 支持新版本 DSH 的正确做法：重新读源码核对契约差异 → 补适配与回归测试 → 同步四处同源声明（`package.json#dshCompatibility`、`engines.dsh`、`install.sh` 的 `DSH_COMPATIBILITY_RANGE`/`DSH_VERIFIED_VERSIONS`、本文档）→ 发新版本。`test/manifest.test.js`、`test/install.test.js`、`test/host.test.js` 有同源与范围断言守卫。
 - **`0.2.2-rc.1`（2026-11-05，同线例行）**：删除事务依赖的 `dsh-agent`（`store`/`detachEntered`/`inbox`/`whenIdle`/`phase` 符号计数逐字未变）、`dsh-workspace`、`dsh-api-workspace-controller`、`dsh-atomic-write`、`dsh-session-persistence` 全部逐字相同；`dsh-session-persistence-jsonl` 只重写内部 `walkJsonValue`（`lib/worker.cjs`），`locate`/`stat`/`list` 与 `JsonlBackendTracker` 未动；`dsh-session-format-v0-to-v1` 只放宽 v0 `subagent/descriptor` 接受的版本（1/2/3），删除路径不读 v0 迁移。隔离宿主实测 `/status` 200，`deletionSupported`/`sessionQuiescenceSupported`/`restorationSupported` 仍全为 `true`。未覆盖：真机删除/恢复事务（L3 路径需单独开一轮）。
 - **`0.2.2-rc.2`（2026-11-12，新增取消归档守卫）**：`dsh-workspace` 新增两个 parallel 事件——`workspace/session-unarchiving`（`unarchiveSession` 写 state **之前**分发，任一监听器抛错即保留归档）与 `workspace/session-archived`（归档持久化、stop 之后分发，失败只告警）；删除路径依赖的 `dsh-agent`/`dsh-workspace`/`dsh-api-workspace-controller`/`dsh-atomic-write`/`dsh-session-persistence` 与 rc.1 逐字相同（`dsh-session-persistence` 只增 `continuation` 相关投影，与本插件无关）。本插件用 `session-unarchiving` 覆盖 **DSH 原生恢复入口**：删除事务进行中（`status().pending`）或 quarantine 时在 registry 层面拒绝取消归档，避免原生入口绕过插件的串行队列与删除竞争同一批文件。客户端侧 `workspace/archive-notice` 等提示事件**未采用**（本插件不负责归档通知）。
+
+**`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。适配内容：
+
+- `dsh-workspace` 的 Workspace 不再有 `path`，存储域升到 v3；`removeLegacyArchiveWorkspace()` 改从 `registry.environments.mainDirectory(workspace.defaultEnvironmentId)` 读取目录，仍只在标题、路径、空 `sessionIds` 全部匹配时注销旧壳。
+- `WorkspaceRegistry` 0.4 只保留 `headers` 这组会话相关缓存（`sessionPaths`/`invalidSessionPaths` 已移除）；`assertDeletionRuntime()` 不再要求旧缓存，`clearCoreAccounting()` 只清 `headers`，Workspace 成员仍经公开 `detachSession()` 摘除。
+- JSONL 后端新增公开 `capabilities()` 与 `reserveDeletion()`，以及 tracker 的 `reservations` Map。运行时门要求 `capabilities().delete === true`、`reserveDeletion()` 与 `reservations` Map；删除事务在任何文件移动与 journal 阶段前取得并持有真实 reservation，`ensureCold()` 只放行本事务持有的那一份，`status().pending` 计入外部 reservation，结束后在 `finally` 释放；`protectDeletedSessions()` 也包住 `reserveDeletion()`，墓碑后拒绝新预留。外部已持有预留的会话按 `session-cached` 拒绝。
+- 0.4 的客户端 WorkspaceView 仍提供 `path`（默认环境主目录）和 `sessionIds`，`workspaces.list.archivedSessionIds` 与归档/恢复命令未变；`refresh()` 虽已移除但调用处已有能力守卫，客户端业务代码未改。
+- 0.4 的 `AgentRegistry`/`SessionStore` 仍有 `store`/`detachEntered`，`ReactLoopAgent` 仍有 `cancel`/`whenIdle`/`scope`/`inbox.hasPending`/`phase`；处于 maintenance 等非 idle 阶段时仍保守拒绝卸载。
+
+单测 83/83（含真实 reservation 持有/释放与墓碑拒绝新预留回归）、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主 `/status` 三能力全 `true`、`dshVersionVerified:true`，GUI 设置导航和「归档管理」面板真实渲染（1 条归档聊天）且 0 控制台报错。隔离副本升级时 `workspace.json` 从 v2 自动迁到 v3，旧归档 Workspace 未见残留。**真实动作已重跑**：对隔离副本里的真实归档聊天 `POST /restore` 200（归档集合 3→2，日志目录保留），`POST /delete` 200（归档集合 2→1，会话目录清空、Workspace 成员摘除、journal 复位为 `transaction:null`、trash 为空、预留已释放）。**未覆盖**：真实宿主 3080 的删除/恢复（留给重启后的真机验证）；运行中会话卸载后的新输入竞态仍按既有保守路径处理。
 
 **`0.3.0-rc.1`（2026-12-14，跨发布线）**：兼容线换成 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对 `0.3.0-rc.1`。逐包比对：`dsh-session-persistence-jsonl` 的 `JsonlSessionPersistence` 形状（`tracker`/`root`/`compression`/`migrationPreparations`/`coldLogMemo`/`locate`/`stat`）与 `sessionPersistence` 服务键未变，只在 header 校验里接受 `origin: 'rewind'`；`dsh-agent` 的 `AgentRegistry`/`detachEntered`、`dsh-session-store` 的 `detachEntered` 与 `workspace/session-unarchiving` 事件仍在。业务代码未改。单测 82/82、`publish:check` 通过；隔离宿主 `/status` 的 `deletionSupported`/`sessionQuiescenceSupported`/`restorationSupported` 全为 `true`、`dshVersionVerified:true`。**未覆盖**：真机归档会话的永久删除/恢复事务（隔离 HOME 无归档数据）。
 

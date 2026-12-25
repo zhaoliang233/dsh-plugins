@@ -21,9 +21,9 @@ export const CLIENT_HEADER = 'x-dsh-chat-archive-manager-client'
  *
  * 能力探测仍然是权威判定：**线内**版本即使未逐条核对，也照常挂载并逐项 fail closed 降级。
  */
-export const DSH_COMPATIBILITY_RANGE = '>=0.3.0-alpha.1 <0.3.1'
+export const DSH_COMPATIBILITY_RANGE = '>=0.4.0-alpha.1 <0.4.1'
 /** 逐版本核对过的版本；四处同源由 `test/manifest.test.js` 守卫。 */
-export const VERIFIED_DSH_VERSIONS = ['0.3.0-rc.1']
+export const VERIFIED_DSH_VERSIONS = ['0.4.0-alpha.1']
 
 /**
  * 兼容发布线的**发布线本体**：只覆盖这一个 patch 系列（`0.2.1`、`0.2.1-<channel>.N`）。
@@ -31,7 +31,7 @@ export const VERIFIED_DSH_VERSIONS = ['0.3.0-rc.1']
  * `DSH_COMPATIBILITY_RANGE=">=0.2.2-alpha.2 <0.2.3"` 一致：**0.2.0 一线与 0.2.2 起都不算在内**
  * （上一线 0.2.0、下一线 0.2.2 都要重新核对契约后另发版本）。
  */
-export const DSH_RELEASE_LINE = '0.3.0'
+export const DSH_RELEASE_LINE = '0.4.0'
 
 /**
  * 兼容线的下界：同线内更低 channel（仅指下界之上的 channel 优先于它）或更小序列号
@@ -170,6 +170,20 @@ export async function removeLegacyArchiveWorkspace(registry, options = {}) {
   const expectedTitle = options.title || LEGACY_ARCHIVE_WORKSPACE_TITLE
   const configuredPath = resolve(options.path || legacyArchiveWorkspacePath())
   const resolveRealpath = options.realpath || realpath
+  const environments = registry?.environments
+  if (typeof environments?.mainDirectory !== 'function') {
+    throw new Error('incompatible DSH Workspace registry: missing environments.mainDirectory()')
+  }
+  const directoryOf = (item) => {
+    if (typeof item?.defaultEnvironmentId !== 'string') {
+      throw new Error('incompatible DSH Workspace entity: missing defaultEnvironmentId')
+    }
+    const directory = environments.mainDirectory(item.defaultEnvironmentId)
+    if (typeof directory !== 'string') {
+      throw new Error('incompatible DSH Workspace entity: missing main directory')
+    }
+    return directory
+  }
   let canonicalPath = configuredPath
   try {
     canonicalPath = await resolveRealpath(configuredPath)
@@ -179,18 +193,19 @@ export async function removeLegacyArchiveWorkspace(registry, options = {}) {
 
   const workspace = registry.list().find(item =>
     item.title === expectedTitle
-      && (item.path === canonicalPath || item.path === configuredPath))
+      && (directoryOf(item) === canonicalPath || directoryOf(item) === configuredPath))
   if (workspace === undefined) return { removed: false, path: canonicalPath }
+  const workspacePath = directoryOf(workspace)
   if (!Array.isArray(workspace.sessionIds)
     || workspace.sessionIds.some(id => typeof id !== 'string' || id.trim() === '')) {
     throw new Error('legacy archive Workspace has an unsupported sessionIds shape')
   }
   if (workspace.sessionIds.length > 0) {
-    return { removed: false, retained: true, workspaceId: workspace.id, path: workspace.path }
+    return { removed: false, retained: true, workspaceId: workspace.id, path: workspacePath }
   }
 
   const removed = await registry.delete(workspace.id)
-  return { removed, workspaceId: workspace.id, path: workspace.path }
+  return { removed, workspaceId: workspace.id, path: workspacePath }
 }
 
 function registerRoutes(ctx, snapshot, services) {

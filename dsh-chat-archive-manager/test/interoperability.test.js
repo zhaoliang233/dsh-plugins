@@ -5,7 +5,22 @@ import { removeLegacyArchiveWorkspace } from '../lib/index.js'
 import { installTestInterceptor } from './interceptor-fixture.js'
 
 class Registry {
-  constructor(items) { this.items = items }
+  constructor(items) {
+    this.items = items
+    const directories = new Map()
+    for (const item of items) {
+      if (typeof item.path !== 'string') continue
+      item.defaultEnvironmentId = `environment-${item.id}`
+      directories.set(item.defaultEnvironmentId, item.path)
+      delete item.path
+    }
+    this.environments = {
+      mainDirectory: (id) => {
+        if (!directories.has(id)) throw new Error(`unknown environment: ${id}`)
+        return directories.get(id)
+      }
+    }
+  }
   list() { return [...this.items] }
   async delete(id) {
     const before = this.items.length

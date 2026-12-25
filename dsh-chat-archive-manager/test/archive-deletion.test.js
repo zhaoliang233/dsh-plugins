@@ -11,6 +11,7 @@ import {
   protectDeletedSessions
 } from '../lib/archive-deletion.js'
 import { ArchiveRestoreError, createArchiveRestorationService } from '../lib/archive-restoration.js'
+import { unarchiveBlockReason } from '../lib/index.js'
 
 class FakeWorkspace {
   constructor(sessionId) { this.sessionIds = [sessionId] }
@@ -24,8 +25,6 @@ class WorkspaceRegistry {
     this.state = { initialized: true, workspaceIds: ['project'], archivedSessionIds: [sessionId] }
     this.workspace = workspace
     this.headers = new Map([[sessionId, { id: sessionId }]])
-    this.sessionPaths = new Map([[sessionId, '/project']])
-    this.invalidSessionPaths = new Map()
   }
   get archivedSessionIds() { return this.state.archivedSessionIds }
   list() { return [this.workspace] }
@@ -50,6 +49,7 @@ function fakeTracker() {
     openHandles: new Set(),
     writers: new Map(),
     pending: new Map(),
+    reservations: new Map(),
     hasPending(id) { return this.pending.has(id) },
     pendingEntries() { return this.pending.entries() }
   }
@@ -80,7 +80,27 @@ function fakePersistence(root, snapshots, options = {}) {
       return snapshots.find(snapshot => snapshot.header.id === id)
     },
     async create() {},
-    async open() {}
+    async open() {},
+    capabilities() { return { delete: true } },
+    async reserveDeletion(id) {
+      const tracker = this.tracker
+      if (tracker.writers.has(id) || tracker.reservations.has(id)) {
+        throw new Error(`session "${id}" is already owned`)
+      }
+      tracker.writers.set(id, null)
+      const reservation = {
+        async release() {
+          if (tracker.reservations.get(id) !== reservation) return
+          tracker.reservations.delete(id)
+          if (tracker.writers.get(id) === null) tracker.writers.delete(id)
+        },
+        async delete() {
+          throw new Error('the archive plugin must keep ownership of its journaled deletion')
+        }
+      }
+      tracker.reservations.set(id, reservation)
+      return reservation
+    }
   }
 }
 
@@ -227,6 +247,10 @@ test('accepts the 0.2.3 service name and the earlier backend label', async () =>
       persistence: fakePersistence(root, [], { name: 'sessionPersistenceSqlite' })
     })
     assert.throws(() => assertDeletionRuntime(ctx), error => error.code === 'unsupported-persistence')
+    const noNativeDelete = fakePersistence(root, [])
+    noNativeDelete.capabilities = () => ({ delete: false })
+    const unsupported = fakeContext({ sessionId: 'session-1', persistence: noNativeDelete })
+    assert.throws(() => assertDeletionRuntime(unsupported.ctx), error => error.code === 'unsupported-persistence')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -643,6 +667,8 @@ test('keeps an interrupted moved artifact outside the JSONL scan root', async ()
     const trashEntries = await readdir(trashRoot)
     assert.equal(trashEntries.length, 1)
     assert.equal(await exists(join(trashRoot, trashEntries[0], basename(data.logPath))), true)
+    assert.equal(persistence.tracker.reservations.size, 0, '失败后必须释放官方删除预留')
+    assert.equal(persistence.tracker.writers.has(data.header.id), false)
     const journal = JSON.parse(await readFile(join(data.dshHome, 'dsh-archived-chats', 'deletions.json'), 'utf8'))
     assert.equal(journal.transaction.trashDirectory, join(trashRoot, trashEntries[0]))
     service.disable()
@@ -664,7 +690,11 @@ test('drains admitted persistence operations and rejects new calls after tombsto
     const atTombstone = new Promise(resolve => { tombstoneReached = resolve })
     const service = createArchiveDeletionService(harness.ctx, {
       dshHome: data.dshHome,
-      afterTombstone: async () => { tombstoneReached() },
+      afterTombstone: async () => {
+        assert.equal(persistence.tracker.reservations.has(data.header.id), true)
+        assert.equal(persistence.tracker.writers.get(data.header.id), null)
+        tombstoneReached()
+      },
       beforeArtifactRename: async () => { renameStarted = true }
     })
     await service.initialize()
@@ -677,11 +707,44 @@ test('drains admitted persistence operations and rejects new calls after tombsto
     await assert.rejects(() => persistence.open(data.header.id, 'read'), /已经永久删除/)
     await assert.rejects(() => persistence.stat(data.header.id), /已经永久删除/)
     await assert.rejects(() => persistence.create({ id: data.header.id }), /已经永久删除/)
+    await assert.rejects(() => persistence.reserveDeletion(data.header.id), /已经永久删除/)
 
     releaseOpen()
     await admitted
     await deletion
     assert.equal(renameStarted, true)
+    assert.equal(persistence.tracker.reservations.size, 0)
+    assert.equal(persistence.tracker.writers.has(data.header.id), false)
+    await service.dispose()
+  } finally {
+    await rm(data.root, { recursive: true, force: true })
+  }
+})
+
+test('holds the native deletion reservation through the transaction and refuses a second owner', async () => {
+  const data = await fixture()
+  try {
+    const persistence = fakePersistence(data.persistenceRoot, data.snapshots)
+    const harness = fakeContext({ sessionId: data.header.id, persistence })
+    const held = await persistence.reserveDeletion(data.header.id)
+    const service = createArchiveDeletionService(harness.ctx, { dshHome: data.dshHome })
+    await service.initialize()
+    assert.equal(service.status().pending, true, '外部预留必须被恢复入口视为进行中的删除')
+    assert.match(unarchiveBlockReason(service), /正在进行/u)
+    await assert.rejects(
+      () => service.delete(data.header.id),
+      error => error instanceof ArchiveDeleteError && error.code === 'session-cached'
+    )
+    assert.equal(await exists(join(data.dshHome, 'dsh-archived-chats', 'deletions.json')), false)
+    assert.equal(await exists(data.sessionDirectory), true)
+    assert.equal(persistence.tracker.reservations.get(data.header.id), held)
+
+    await held.release()
+    assert.equal(service.status().pending, false)
+    assert.equal(unarchiveBlockReason(service), '')
+    assert.deepEqual(await service.delete(data.header.id), { sessionId: data.header.id })
+    assert.equal(persistence.tracker.reservations.size, 0)
+    assert.equal(await exists(data.sessionDirectory), false)
     await service.dispose()
   } finally {
     await rm(data.root, { recursive: true, force: true })
@@ -732,7 +795,7 @@ test('serializes restore behind a destructive transaction', async () => {
 
 test('removes inherited persistence wrappers without shadowing the prototype', async () => {
   const prototype = {}
-  const methods = ['list', 'create', 'open', 'stat']
+  const methods = ['list', 'create', 'open', 'stat', 'reserveDeletion']
   for (const name of methods) {
     Object.defineProperty(prototype, name, {
       configurable: true,

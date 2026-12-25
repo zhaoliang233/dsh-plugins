@@ -156,13 +156,20 @@ export function assertDeletionRuntime(ctx) {
   assertFunction(registry, 'requireState', 'WorkspaceRegistry state reader')
   assertFunction(registry, 'setState', 'WorkspaceRegistry state writer')
   assertMap(registry, 'headers', 'WorkspaceRegistry header cache')
-  assertMap(registry, 'sessionPaths', 'WorkspaceRegistry session-path cache')
-  assertMap(registry, 'invalidSessionPaths', 'WorkspaceRegistry invalid-path cache')
   assertFunction(persistence, 'list', 'SessionPersistence.list()')
   assertFunction(persistence, 'stat', 'SessionPersistence.stat()')
   assertFunction(persistence, 'create', 'SessionPersistence.create()')
   assertFunction(persistence, 'open', 'SessionPersistence.open()')
   assertFunction(persistence, 'locate', 'SessionPersistence.locate()')
+  assertFunction(persistence, 'capabilities', 'SessionPersistence.capabilities()')
+  assertFunction(persistence, 'reserveDeletion', 'SessionPersistence.reserveDeletion()')
+  if (persistence.capabilities()?.delete !== true) {
+    throw new ArchiveDeleteError(
+      'unsupported-persistence',
+      '当前会话存储不支持永久删除预留',
+      501
+    )
+  }
 
   const tracker = persistence.tracker
   if (registry.constructor?.name !== 'WorkspaceRegistry'
@@ -174,6 +181,7 @@ export function assertDeletionRuntime(ctx) {
     || !(tracker.openHandles instanceof Set)
     || !(tracker.writers instanceof Map)
     || !(tracker.pending instanceof Map)
+    || !(tracker.reservations instanceof Map)
     || !(persistence.migrationPreparations instanceof Map)
     || !(persistence.coldLogMemo instanceof Map)
     || typeof tracker.hasPending !== 'function'
@@ -260,6 +268,7 @@ export function protectDeletedSessions(persistence, tombstones) {
     for (const name of ['open', 'stat']) {
       install(name, original => rejectId(original, args => args[0]))
     }
+    install('reserveDeletion', original => rejectId(original, args => args[0]))
   } catch (error) {
     restore()
     throw error
@@ -535,14 +544,18 @@ function validateTransaction(transaction, persistence, persistenceRoot, trashRoo
   return transaction
 }
 
-function ensureCold(ctx, persistence, tracker, id) {
+function ensureCold(ctx, persistence, tracker, id, ownReservation) {
   if (ctx.sessions.get(id) !== undefined || ctx.agents.get(id) !== undefined) {
     throw new ArchiveDeleteError(
       'session-live',
       '该会话仍由当前 DSH 进程持有，且当前运行时无法安全卸载它。请重启 dsh web 后再删除。'
     )
   }
-  if (tracker.writers.has(id) || tracker.pending.has(id)
+  const holdsOwnReservation = ownReservation !== undefined
+    && tracker.reservations.get(id) === ownReservation
+    && tracker.writers.get(id) === null
+  if ((tracker.writers.has(id) && !holdsOwnReservation) || tracker.pending.has(id)
+    || (tracker.reservations.has(id) && !holdsOwnReservation)
     || persistence.migrationPreparations.has(id)
     || [...tracker.openHandles].some(handle => handle?.id === id)) {
     throw new ArchiveDeleteError(
@@ -636,7 +649,8 @@ function planSessionQuiescence(ctx, runtime, tracker, persistence, id) {
     throw unsupportedQuiescence()
   }
   if (agentEntry !== undefined) assertIdleAgent(agentEntry.agent, id)
-  if (tracker.pending.has(id) || persistence.migrationPreparations.has(id)) {
+  if (tracker.pending.has(id) || tracker.reservations.has(id)
+    || persistence.migrationPreparations.has(id)) {
     throw new ArchiveDeleteError(
       'session-cached',
       '该会话仍有未完成的创建或迁移任务。请重启 dsh web 后再删除。'
@@ -731,8 +745,6 @@ async function clearCoreAccounting(ctx, sessionId) {
     }
     if (next !== undefined) await registry.setState(next)
     registry.headers.delete(sessionId)
-    registry.sessionPaths.delete(sessionId)
-    registry.invalidSessionPaths.delete(sessionId)
   })
 }
 
@@ -870,55 +882,74 @@ export function createArchiveDeletionService(ctx, options = {}) {
   async function runDeleteTransaction(sessionId) {
     await assertNoPendingTransaction()
     const { header, artifact } = await preflight(sessionId)
-    const [sourceState, trashState] = await Promise.all([
-      lstat(artifact.sourceDirectory),
-      ensureDurableDirectory(trashRoot),
-      ensureDurableDirectory(dirname(journal.path))
-    ])
-    if (sourceState.dev !== trashState.dev) {
-      throw new ArchiveDeleteError(
-        'cross-device-transaction',
-        '会话存储与永久删除暂存目录不在同一文件系统，已在写入事务日志前停止删除',
-        501
-      )
-    }
-    const id = randomUUID()
-    let transaction = {
-      id,
-      sessionId,
-      header,
-      witness: artifact.witness,
-      sourceDirectory: artifact.sourceDirectory,
-      trashDirectory: join(trashRoot, id),
-      phase: 'prepared'
-    }
-    await journal.write(transaction)
-    tombstones.add(sessionId)
+    let reservation
     try {
-      await options.afterTombstone?.(transaction)
-      await persistenceGuard.waitForIdle(sessionId)
-      ensureCold(ctx, persistence, tracker, sessionId)
-      await assertArtifactWitness(transaction.sourceDirectory, header, transaction.witness)
-      await options.beforeArtifactRename?.(transaction)
-      await renameDurably(transaction.sourceDirectory, transaction.trashDirectory)
-      await assertArtifactWitness(transaction.trashDirectory, header, transaction.witness)
-      await options.afterArtifactRename?.(transaction)
-      transaction = await updatePhase(transaction, 'clearing')
-      await clearCoreAccounting(ctx, sessionId)
-      transaction = await updatePhase(transaction, 'committed')
-      await clearDerivedState(ctx, sessionId)
-      await assertArtifactWitness(transaction.trashDirectory, header, transaction.witness)
-      await removeTrash(transaction.trashDirectory)
-      await journal.write(null)
-      return { sessionId }
+      reservation = await persistence.reserveDeletion(sessionId)
     } catch (error) {
-      quarantined = true
       throw new ArchiveDeleteError(
-        'archive-delete-quarantined',
-        '永久删除未完成，恢复日志和现有文件状态已保留；插件不会自动继续或回滚。',
-        500,
+        'session-cached',
+        '该会话仍被其他写入或删除预留持有，请稍后重试或重启 dsh web。',
+        409,
         { cause: error }
       )
+    }
+    try {
+      const [sourceState, trashState] = await Promise.all([
+        lstat(artifact.sourceDirectory),
+        ensureDurableDirectory(trashRoot),
+        ensureDurableDirectory(dirname(journal.path))
+      ])
+      if (sourceState.dev !== trashState.dev) {
+        throw new ArchiveDeleteError(
+          'cross-device-transaction',
+          '会话存储与永久删除暂存目录不在同一文件系统，已在写入事务日志前停止删除',
+          501
+        )
+      }
+      const id = randomUUID()
+      let transaction = {
+        id,
+        sessionId,
+        header,
+        witness: artifact.witness,
+        sourceDirectory: artifact.sourceDirectory,
+        trashDirectory: join(trashRoot, id),
+        phase: 'prepared'
+      }
+      await journal.write(transaction)
+      tombstones.add(sessionId)
+      try {
+        await options.afterTombstone?.(transaction)
+        await persistenceGuard.waitForIdle(sessionId)
+        ensureCold(ctx, persistence, tracker, sessionId, reservation)
+        await assertArtifactWitness(transaction.sourceDirectory, header, transaction.witness)
+        await options.beforeArtifactRename?.(transaction)
+        await renameDurably(transaction.sourceDirectory, transaction.trashDirectory)
+        await assertArtifactWitness(transaction.trashDirectory, header, transaction.witness)
+        await options.afterArtifactRename?.(transaction)
+        transaction = await updatePhase(transaction, 'clearing')
+        await clearCoreAccounting(ctx, sessionId)
+        transaction = await updatePhase(transaction, 'committed')
+        await clearDerivedState(ctx, sessionId)
+        await assertArtifactWitness(transaction.trashDirectory, header, transaction.witness)
+        await removeTrash(transaction.trashDirectory)
+        await journal.write(null)
+        return { sessionId }
+      } catch (error) {
+        quarantined = true
+        throw new ArchiveDeleteError(
+          'archive-delete-quarantined',
+          '永久删除未完成，恢复日志和现有文件状态已保留；插件不会自动继续或回滚。',
+          500,
+          { cause: error }
+        )
+      }
+    } finally {
+      try {
+        await reservation.release()
+      } catch (error) {
+        ctx.logger?.warn?.(`dsh-chat-archive-manager: failed to release deletion reservation: ${String(error)}`)
+      }
     }
   }
 
@@ -928,7 +959,7 @@ export function createArchiveDeletionService(ctx, options = {}) {
     status() {
       return {
         quarantined,
-        pending: transactionInFlight,
+        pending: transactionInFlight || tracker.reservations.size > 0,
         quiescenceSupported: quiescenceRuntime !== undefined
       }
     },

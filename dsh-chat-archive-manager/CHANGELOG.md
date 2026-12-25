@@ -1,5 +1,14 @@
 # 变更记录
 
+## [0.8.0] - 2026-12-25
+
+### 变更
+
+- **跨到 `0.4.0` 发布线**：兼容线从 `>=0.3.0-alpha.1 <0.3.1` 整体换成 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对 `0.4.0-alpha.1`；`0.3.0` 及更早版本留在 `0.7.x`，范围外继续 inert。
+- 适配 Workspace v3：目录改从 `environments.mainDirectory(defaultEnvironmentId)` 读取；WorkspaceRegistry 只保留 `headers` 缓存。
+- 删除事务接入 JSONL 后端新增的 `capabilities()`、`reserveDeletion()` 与 `tracker.reservations`：移动日志前取得并持有官方预留，墓碑包装覆盖 `reserveDeletion()`，`pending` 计入外部预留并在结束时释放。
+- 隔离真实数据验证恢复与永久删除均 200，日志保留/清理、journal 复位与 trash 清空一致；单测 83/83。
+
 ## [0.7.0] - 2026-12-15
 
 ### 变更
