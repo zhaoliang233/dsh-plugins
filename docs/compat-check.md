@@ -26,14 +26,14 @@
 
 | 等级 | 插件 | 当前线 | 为什么是这个等级 |
 |---|---|---|---|
-| L1 | `dsh-default-workspace` | `0.3.0` | 公开 `workspaceRegistry` + 一个 slot；唯一私有触碰是客户端 `workspaces` 的 `rename/delete/insertBefore` 补丁（fail closed、可摘除） |
+| L1 | `dsh-default-workspace` | `0.4.0` | 公开 `workspaceRegistry` + 一个 slot；私有触碰是 Workspace 方法拦截与客户端 `workspaces` 的 `rename/delete/insertBefore/updateEnvironment` 补丁（fail closed、可摘除） |
 | L1 | `dsh-extra-context` | `0.3.0` | 条目 config + `settings.section`/`settings.action`；唯一 DOM 触碰是导航图标补丁，全程静默降级 |
-| L2 | `dsh-auto-load-history` | `0.3.0` | 会话 API（`loadThrough`/`loadOlder`/`SessionSnapshot`）+ 一处 `scrollTop` 锚点补偿（几何） |
-| L2 | `dsh-local-plugin-manager` | `0.3.0` | 契约面跨 `dsh-app-boot` / `dsh-plugin-manager` / `dsh-atomic-write` 三个包 |
+| L2 | `dsh-auto-load-history` | `0.4.0` | 会话 API（`loadThrough`/`loadOlder`/`SessionSnapshot`）+ 一处 `scrollTop` 锚点补偿（几何） |
+| L2 | `dsh-local-plugin-manager` | `0.4.0` | 契约面跨 `dsh-app-boot` / `dsh-plugin-manager` / `dsh-atomic-write` 三个包 |
 | — | `dsh-default-tuner`（2026-12-15 已弃用） | — | 按用户决定停更；不再核对/发布，默认跳过 |
-| L3 | `dsh-chat-archive-manager` | `0.3.0` | 依赖 `AgentRegistry`/`detachEntered` 等私有运行态字段，带**永久删除事务** |
+| L3 | `dsh-chat-archive-manager` | `0.4.0` | 依赖 `AgentRegistry`/`detachEntered`、JSONL 删除预留等私有运行态字段，带**永久删除事务** |
 | — | `dsh-mcp-workbench`（2026-12-15 已弃用） | — | 官方 `dsh-client-ui-connectors` 插件页「连接器」标签已内置自定义 MCP 服务器管理（增删改、启停、测试连接、凭据、OAuth、导入），不再检查/发布本插件 |
-| L3 | `dsh-sticky-user-bubble` | `0.3.0` | 气泡克隆 + 裁剪边界 + padding 等几何假设，必须靠隔离宿主量 `getBoundingClientRect()` |
+| L3 | `dsh-sticky-user-bubble` | `0.4.0` | 气泡克隆 + 裁剪边界 + padding 等几何假设，必须靠隔离宿主量 `getBoundingClientRect()` |
 | — | `dsh-mobile-compat`（2026-12-15 已弃用） | — | 官方 DSH 已自带移动端适配；不再核对/发布，默认跳过 |
 
 ### 固定动作

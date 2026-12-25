@@ -70,7 +70,7 @@ node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设�
 
 插件按**已核对契约的最窄兼容发布线**维护，不为每个 prerelease 建硬门，也不为多个版本维护分叉实现：
 
-- **每条线由插件自己维护，权威来源是它的 `package.json#dshCompatibility`——本节不列版本号，列了必然过期。** 10 个插件中 7 个仍在 `0.3.0` 线（2026-12-15 发版）；`dsh-default-tuner`、`dsh-mcp-workbench` 与 `dsh-mobile-compat` 已于 2026-12-15 弃用（见下条）。本机开发走 `link:`，源码换线即可用；registry 上的版本用 `npm view <包名> version` 复核。
+- **每条线由插件自己维护，权威来源是它的 `package.json#dshCompatibility`——本节不列版本号，列了必然过期。** 10 个插件中 7 个仍维护的插件源码与 registry 发布版本均已换到 `0.4.0` 线（2026-12-25 按跨线 minor 发布，逐版本核对 `0.4.0-alpha.1`）；旧线用户留在上一插件版本。`dsh-default-tuner`、`dsh-mcp-workbench` 与 `dsh-mobile-compat` 已于 2026-12-15 弃用（见下条）。本机开发走 `link:`，源码换线即可用；registry 上的版本用 `npm view <包名> version` 复核。
 - **已弃用插件默认跳过（用户规则，2026-12-15）**：`dsh-mcp-workbench`（官方 `@deepseek-ai/dsh-client-ui-connectors` 已内置 MCP 管理）、`dsh-mobile-compat`（官方 DSH 已自带移动端适配）与 `dsh-default-tuner`（按用户决定停更）已弃用。后续的更新、兼容性核对/跨线处理、发版，以及 `install-all.sh` / `uninstall-all.sh` 批量安装卸载，都**默认跳过**它们，除非用户明确指出要更新某个已弃用插件；不要因为 DSH 再升版就顺手维护它们。
 - 一个插件版本只服务一条线：换线的做法是把 range 整体换掉（不是放宽上界），旧线的用户留在旧插件版本。同线内未逐条核对的 prerelease 允许带警告运行，但**跨线前必须重新读取源码与实时契约**。`dsh-default-tuner` 曾声明齐全却漏了运行时门、在不支持的版本上照常写 profile 补丁——那是真实缺陷，不是可以省的步骤。
 - 范围外保持 inert（零副作用），`install.sh` 也拒绝安装：**上一线的用户留在上一线的插件版本**，一个插件版本只服务一条发布线。**但版本门只作用于 Host 半体**：纯客户端插件的 client bundle 由 `dsh-client-modules` 按 `package.json#dsh.client` 直接进启动图（不看你 `apply()` 注册了什么），范围外照样在浏览器里跑——这类插件范围外的兜底只有客户端自己的能力检查（fail closed）与让用户先从 profile 移除；改版本门时别以为它顺手把 UI 也关掉了。`dsh-mobile-compat` 就是这类：宿主半体只有状态路由，门在 client bundle + `install.sh`。

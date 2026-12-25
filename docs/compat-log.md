@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V8（2026-12-25，跨发布线） | `0.3.0-rc.3 → 0.4.0-alpha.1` | 本机全局 DSH 已升到 `0.4.0-alpha.1`（Node 24.22.3，nvm default 24.22.3）。7 个仍维护的本地插件整体换到 `>=0.4.0-alpha.1 <0.4.1`：受管工作区适配 environment v3 与 `updateEnvironment` 保护；归档管理适配 registry 缓存变化和 JSONL `reserveDeletion` 预留；运行指示器改用 `uiSession:sessionStatus`；LPM 依赖/锁升到 `0.4.0-alpha.1`。330+ 项单测及 `publish:check` 全绿、246 图标无漂移、3 个导航图标六项全过；隔离真实数据：7 个插件加载、状态/设置/新建通用会话/受管改名拦截/归档恢复与永久删除均通过。真实 profile 已由 0.4 移除退役 Ralph，并升级 feishu/im-bundle 到 `0.4.0-alpha.1`。**用户已重启真实 3080 Host（PID 86943）；只读复核通过：真实 workspace v3、im_sessions v2、启动图 111 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled**。跨线 minor 版本已提升并完成清理，准备提交推送并触发 OIDC 发布 |
 | V7（2026-12-15，弃用 + 清理） | 不涉及版本 | 用户要求把 `dsh-default-tuner` 也标记为弃用：README/AGENTS/CHANGELOG、根 `AGENTS.md` 与 `docs/compat-check.md` 同步，`install-all.sh` / `uninstall-all.sh` 的 `DEPRECATED_PLUGINS` 加入它。并从 `~/.dsh/profiles/web/cordis.patch.yml` 删除因卸载 `dsh-mcp-workbench` 而失效的顶层条目，`--dump-config` 不再报 `patch: entry not found`。 |
 | V6（2026-12-15，弃用） | 不涉及版本 | 用户要求把 `dsh-mobile-compat` 也弃用：官方 DSH 已自带移动端适配，停更、不发布；`dsh-mcp-workbench` 与 `dsh-mobile-compat` 列入默认跳过名单（更新/兼容性核对/发版），`install-all.sh` / `uninstall-all.sh` 用 `DEPRECATED_PLUGINS` 跳过二者并在汇总里报跳过数；README/AGENTS/CHANGELOG 与根 `AGENTS.md` 规则同步。 |
 | V5（2026-12-15，发布） | `0.3.0-rc.1` | 8 个插件按跨线 minor 发布到 0.3.0 线（auto-load-history 0.7.0 / chat-archive-manager 0.7.0 / default-tuner 0.6.0 / default-workspace 0.6.0 / extra-context 0.8.0 / local-plugin-manager 0.8.0 / sticky-user-bubble 0.8.0 / workspace-running-indicator 0.3.0）；逐包核对 registry 版本、SLSA provenance、GitHub Release 与 tag 命名空间通过。`dsh-mcp-workbench` 因官方 `dsh-client-ui-connectors` 内置 MCP 管理而弃用（不发布、已从本机 profile 移除）。 |
@@ -53,6 +54,53 @@
 | B1（2026-10-01） | `0.2.0-rc.2` | L1 两个插件跨线完成，已实机验证 |
 | A1–A3（2026-10-01） | `0.1.7-rc.2 → 0.2.0-rc.2` | 只做侦察 + 补一个缺失的版本门 |
 | 例行（2026-09-28） | `0.1.7-alpha.2 → 0.1.7-rc.2` | L1 两个插件推进；L2/L3 交接 |
+
+---
+
+## V8：本机 DSH 升级到 `0.4.0-alpha.1` 与 7 个插件跨线适配（2026-12-25）
+
+**运行版本 / 上一验证版本**：运行版本为本机全局安装 `@deepseek-ai/dsh@0.4.0-alpha.1`（Node 24.22.3）；升级前运行 `0.3.0-rc.3`（Node 24.22.2），上一验证版本是 `0.3.0-rc.1`。目标安装实际要求 Node `^24.22.3 || >=26.13.1`；使用机器上已有的 Node 24.22.3 安装，并将 nvm default 由 24.22.2 切到 24.22.3。真实旧 Host 3080 全程未停止/重启。
+
+**逐包 diff**：用实际安装树（旧 Node 24.22.2 全局树 vs 新 Node 24.22.3 全局树）做去除版本号的规范化 SHA-256 比较：380 个共享包，376 个版本不同，220 个有 JS 变化，51 个去掉版本号后逐字相同；新增 6、移除 8。移除的 8 个为 `dsh-agent-tool-presentation`、`dsh-client-ui-workflow-run`、`dsh-experimental-ralph-bundle`、`dsh-tool-exec-host`、`dsh-tool-ralph`、`dsh-tool-workflow`、`dsh-workflow`、`dsh-workflow-ptc`。相关指南：`v0.3.0-rc.3` 的 session-history-events、workflow-ralph-removal、exec-host-*；`v0.3.0-rc.4` 的 session-directory-readers、session-persistence-deletion-members、agent-factory-start、agent-request-finish-event、credentials-required-at-startup 等；实测目标源码已包含 `v0.4.0-alpha.1` 指南的 workspace-environment（v3）、workspace-client-environments、workspace-identity-by-id、cordis-associate-colon、cordis-event-options、agent-carrier 等变化。
+
+**逐插件判定与改动**：
+
+| 插件 | 结论 | 关键适配 / 证据 |
+|---|---|---|
+| `dsh-default-workspace` | 已修 | `Workspace.path` 移除 → 用 `environments.mainDirectory(defaultEnvironmentId)` 并规范化真实路径；Host 拦截 `environments.setResources`；Client 拦截 `workspaces.updateEnvironment` 并以 `workspaceId/defaultEnvironmentId/path` 识别受管行；`/status` 增返 `environmentId`。19/19 单测。隔离 GUI 新建通用会话成功、编辑受管工作区改名为「被禁止改名」保存失败且标题不变。 |
+| `dsh-chat-archive-manager` | 已修 | registry 仅余 `headers`，移除旧 `sessionPaths/invalidSessionPaths` 依赖；旧归档 Workspace 改走环境主目录；JSONL 新增 `capabilities().delete`、`reserveDeletion()`、`tracker.reservations`：删除事务持有真实 reservation，墓碑包装也覆盖 `reserveDeletion`，`status().pending` 计入外部预留。83/83 单测。隔离真实数据 E2E：`/restore` 200 且文件保留、归档集合移除；`/delete` 200 后会话目录消失、trash 为空、journal 回到 `transaction:null`、归档集合为空、/status 三能力仍全 `true`。 |
+| `dsh-local-plugin-manager` | 仅门/依赖 | `patch.ts`/`install-spec.ts`/`removeBundle`/HMR 监听/`loader.entries()`/`entry.fiber`/webServer 鉴权未变；`@deepseek-ai/dsh-atomic-write` 升到 `~0.4.0-alpha.1`，lockfile 解析 `0.4.0-alpha.1`。48/48 单测；隔离 status `available:true`、`dshVersionVerified:true`，7 个本地 link 插件全部 manageable 且启用；真实 `POST /action` 对 `dsh-extra-context` disable→enable 均 200，回读状态 disabled→enabled。 |
+| `dsh-auto-load-history` | 仅门 | 客户端 `loadOlder({deferConsumption})` / `consumeOlder` / `loadThrough` / `historyLoadStatus` 仍在；底层改 `session/events` 不触及插件用到的 SessionFace。40/40；隔离启动图含本包、设置「会话历史」行可见；打开真实长会话后 flow 达 133 行、「加载更早」按钮消失，无 JS 异常。 |
+| `dsh-extra-context` | 仅门 | `systemPrompt.section()`、`configForms`、三个设置槽、`llm/stream` waterfall 与 `purpose:'compaction'` 请求路径仍在；官方分区最大 order 变 25，本包 100 仍在内置项后。81/81；隔离 status `writable:true`、GUI 分区与图标渲染。 |
+| `dsh-sticky-user-bubble` | 仅门 | DOM 标记 `data-conversation-scroll`/`data-chat-flow`/`data-composer-seat`/`data-chat-anchor-key`、`shell.overlay`、`uiConversation`/`retainedBy.mainView` 仍在。34/34；隔离启动图、样式与设置行存在；真实长会话滚到 `scrollTop=381` 时 `state=ready`、副本可见且 top=92（1512×900）。仅出现核心 `changes.summary` 一次 404，无 JS 异常。完整六项几何矩阵未重跑，残留视觉风险已记录。 |
+| `dsh-workspace-running-indicator` | 已修（关联键） | `uiSession.sessionStatus` 关联服务键改用冒号，动态注入改为 `['uiSession','uiSession:sessionStatus']`，属性读取保持点号；工作区行/状态源仍在。26/26；隔离启动图、样式、13 个工作区行渲染、0 控制台报错。真实运行/等待/未读态未重跑。 |
+
+**已弃用插件**：`dsh-default-tuner`、`dsh-mcp-workbench`、`dsh-mobile-compat` 按工作区规则跳过，未改代码/发布。
+
+**离线闸门**：7 个维护中插件 `npm run publish:check` 全部 exit 0（40/83/19/81/48/34/26，共 331 项；打包校验 8/9/7/8/10/8/9 文件）；`node tools/dsh-icons/build.js` 提取 246 图标（Medium 123 / Regular 123），`check.js` 无漂移，`icons.json` 更新；三个有导航图标补丁的插件 `verify-nav-icon.js --measure` 六项全过（deprecated `dsh-mcp-workbench` 跳过）。
+
+**隔离宿主与真实 profile 升级证据**：
+
+- 备份：升级前曾备份到 `~/.dsh/backups/pre-0.4.0-alpha.1-20261225-150305/`（`profiles/web/{package.json,pnpm-lock.yaml,pnpm-workspace.yaml,cordis.yml,cordis.patch.yml}`、`storages/{workspace.json,schedule.json}` 与一次性 IM 迁移脚本）；验证通过并获用户清理授权后已删除，不随仓库发布。
+- 隔离副本 `DSH_HOME=/tmp/dsh-compat-040/home`：官方 `dsh plugin --profile web add @deepseek-ai/dsh-feishu@0.4.0-alpha.1 @deepseek-ai/dsh-im-bundle@0.4.0-alpha.1 --config.minimumReleaseAge=0` 成功；0.4 首次打开自动从 bundle 列表移除已退役 `dsh-experimental-ralph-bundle`。workspace.json 已迁到 v3（13 个工作区含 environments），启动图 111 条含 7 个本地客户端包与 IM 客户端条目。认证后 7 个 Host status 路由 200；boot 中本地插件样式齐、0 控制台错误。
+- GUI（隔离真实数据副本）：13 个 workspace 行渲染，受管「通用会话」存在；点「新建通用会话」新增并选中一个 session；账号→设置出现「额外上下文 / 插件开发 / 归档管理」分区与官方槽自定义图标，通用分区含「会话历史」「吸顶用户气泡」；编辑受管工作区尝试改名后显示「保存失败，请重试。」，标题未变化。
+- 真实 profile：目标 CLI 自动迁移从 `~/.dsh/profiles/web/package.json#dsh.profile.bundles` 移除 Ralph；两个官方外部 bundle 及其依赖已升到 `0.4.0-alpha.1`。`DSH_HOME=~/.dsh dsh web --dump-config` 输出 81,840 字节、stderr 0 字节；真实 3080 仍是旧 0.3.0-rc.3 进程（源码门切到 0.4 后 HMR 使旧 Host 上的本地插件 inert），需用户自行重启。
+- **新发现（官方 IM 存储）**：`@deepseek-ai/dsh-im@0.4.0-alpha.1` 的 `im_sessions` 域版本由 1 升到 2，`sessionSchema.bindings[]` 改为单个 `chat`，官方包内未带迁移。升级时真实文件仍是 v1（含 1 条会话记录，其唯一 binding 为 home+writable）；先在 E2E 副本上按唯一 home binding 映射为 `chat` 并升 version 2，重启隔离宿主 6 个 IM 条目全部激活、启动日志无警告，随后用户停止旧 Host 并完成真实存储迁移。一次性迁移脚本与旧 v1 备份清理前已确认迁移成功，现已删除。
+- 归档 E2E 在专门的 `/tmp/dsh-compat-040/e2e-home`（隔离副本）运行；完成后已停止该测试 Host，未触碰真实 3080。
+
+**重启交接与执行结果**：真实 3080 Host 由用户在 Warp 停止后在 Node 24.22.3 下自行重启；IM 存储已迁为 v2。重启后的只读复核见下节。随后获用户授权清理升级临时产物、提升跨线 minor 版本并提交发布。
+
+**真实宿主复核（2026-12-25 15:52，用户确认已重启）**：
+
+- 旧 PID 64458 已不在；`127.0.0.1:3080` 新监听进程为 PID `86943`，15:50:54 启动，命令为 Node `24.22.3` 下的 `dsh web --no-open`。`dsh --version` 为 `0.4.0-alpha.1`。未由 agent 停止或重启。
+- 用本机凭据签发短时效只读 cookie 后，`GET /` 返回 200；HTML 内 `__DSH_BOOT__` 的 `release.version=0.4.0-alpha.1`（commit `30555dc`），`entries` 111 条，application batch 含全部 7 个本地插件 id。
+- 四个 GET 状态接口均 200：default-workspace `ok:true`，`workspaceId=85bbf9dd-…`、`environmentId=78123440-…`、目录 `/Users/zhaoliang/.dsh/workspaces/default`；archive 三能力 `deletionSupported`/`sessionQuiescenceSupported`/`restorationSupported` 全 `true`、`dshVersionVerified:true`；extra-context `enabled:true`、`writable:true`；LPM `available:true`、`verifiedVersion:true`，7 个 `link:` 插件全部 `enabled:true`/`status:enabled`/`manageable:true`，自身 `self:true`。
+- 真实存储：`workspace.json` 已是 v3（12 workspaces、12 environments、3 archived session ids）；`schedule.json` 为 v2；`im_sessions.json` 已是 v2（1 个 session、`withChat=1`、无 `bindings` 字段，83 deliveries/3 resets）。没有对真实 Host 发起任何写请求，也没有再次改动真实数据。
+- 真实宿主上的归档永久删除、工作区编辑写路径及插件 toggle 等 mutation 未重复执行（这些已在隔离真实数据副本验证；真实 Host 只读核验）。已知未覆盖项仍为：完整 sticky 六项几何矩阵、extra-context 的真实模型压缩路由 A/B、live 会话永久删除竞态。
+
+**重启后补充修复（2026-12-25 15:59，官方插件更新检查失败）**：用户截图显示 IM 机器人页“无法检查更新 / 默认安装源失败”。只读复现：真实 Host 的 PATH 只含 Node 24.22.3 bin，`pnpm` 此前只装在 Node 24.22.2 下，`dsh plugin --profile web view @deepseek-ai/dsh-im-bundle versions time dist-tags --json` 退出 127 并报 `Command failed with ENOENT: pnpm view … / spawn pnpm ENOENT`；因此更新检查后端把失败分类为 `unknown`，前端显示“无法检查更新 / 默认安装源失败”。修复：在 Node 24.22.3 下允许安装脚本全局安装同版本 `pnpm@12.6.0`（首次 `--ignore-scripts` 留下的 shebang-less 占位脚本会导致 DSH 无 shell 子进程 `ENOEXEC`，重装允许官方 `preinstall/postinstall` 后写入 Mach-O 原生可执行文件）。复测：`pnpm --version=12.6.0`；官方 `dsh plugin ... view` 对 im-bundle、feishu 均退出 0（各读到 10/12 个版本，均含已安装的 `0.4.0-alpha.1`，也是 dist-tag `alpha` 的最新版）；真实 GUI 详情自动检查变为“已是最新版本”，9 个 IM 组件均运行中，控制台 0 报错、无失败网络响应。未重启或替换真实 Host PID 86943。
+
+**发布前清理与版本提升（2026-12-25 16:06，用户授权）**：删除 `/tmp/dsh-compat-040` 隔离副本（2.6G）、临时 cookie/输出与本次故障诊断日志；删除升级前一次性备份目录、IM v1 `.bak` 与迁移脚本。为跨线发布按 minor 提升 7 个维护中插件版本（0.8.0 / 0.8.0 / 0.7.0 / 0.9.0 / 0.9.0 / 0.9.0 / 0.4.0），同步 LPM lockfile 与 `CHANGELOG.md`；提升版本后 7 个 `publish:check` 再次全部通过（331 项），图标无漂移。3 个已弃用插件未动。
 
 ---
 
@@ -171,18 +219,18 @@
 - **失效配置清理**：`dsh --profile web --dump-config` 在改动前只报一条 `patch: entry "dsh-mcp-workbench" not found`；已从 `~/.dsh/profiles/web/cordis.patch.yml` 删除顶层条目 `- id: dsh-mcp-workbench`（`disabled:false` + `config: enabled:true, servers:[]`）。其余 17 个顶层 id 都能在组合中找到；`dsh-default-tuner` 管理的条目在补丁里没有任何残留覆盖。`headless` profile 的补丁无失效条目；`desktop` profile 由 Electron 独占无法 `--dump-config`，只读核对其补丁的有效条目 `llm-pi-ai`；home patch 的 `rea-mcp` insert 仍在组合中。清理后 `--dump-config` 无 `patch: entry ... not found` 警告。
 - **未发布、未提交**。
 
-## 当前发布记录（截至 2026-12-15）
+## 当前发布记录（截至 2026-12-25）
 
 | 包 | 版本 | 发布线 |
 |---|---|---|
-| `dsh-auto-load-history` | `0.7.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
-| `dsh-chat-archive-manager` | `0.7.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
+| `dsh-auto-load-history` | `0.8.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
+| `dsh-chat-archive-manager` | `0.8.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
 | `dsh-default-tuner` | `0.6.0` | **已弃用（2026-12-15）**：按用户决定停更，不再维护/发布；registry 停在 `0.6.0` |
-| `dsh-default-workspace` | `0.6.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
-| `dsh-extra-context` | `0.8.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
-| `dsh-local-plugin-manager` | `0.8.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线；依赖 dsh-atomic-write `~0.3.0-rc.1`） |
-| `dsh-sticky-user-bubble` | `0.8.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
-| `dsh-workspace-running-indicator` | `0.3.0` | `>=0.3.0-alpha.1 <0.3.1`（2026-12-15 跨线） |
+| `dsh-default-workspace` | `0.7.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
+| `dsh-extra-context` | `0.9.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
+| `dsh-local-plugin-manager` | `0.9.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线；依赖 dsh-atomic-write `~0.4.0-alpha.1`） |
+| `dsh-sticky-user-bubble` | `0.9.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
+| `dsh-workspace-running-indicator` | `0.4.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-25 跨线） |
 | `dsh-mcp-workbench` | `0.3.0` | **已弃用（2026-12-15）**：不再发布新版本；registry 停在旧线 `0.2.3` 版本，官方 `@deepseek-ai/dsh-client-ui-connectors` 已内置 MCP 管理 |
 | `dsh-mobile-compat` | `0.5.1` | **已弃用（2026-12-15）**：不再维护/发布；默认跳过更新与兼容性处理 |
 
