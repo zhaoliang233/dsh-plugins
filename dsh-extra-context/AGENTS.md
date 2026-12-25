@@ -1,9 +1,11 @@
 # dsh-extra-context — 技术说明（AGENTS.md）
 
 > 面向在本工作区继续开发/排查的 agent；用户文档见 `README.md`。
-> 目标 DSH `0.3.0`，兼容线 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对的是 `0.3.0-rc.1`（见 `lib/index.js` 的 `VERIFIED_DSH_VERSIONS`）。
+> 目标 DSH `0.4.0-alpha.1`，兼容线 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对的是 `0.4.0-alpha.1`（见 `lib/index.js` 的 `VERIFIED_DSH_VERSIONS`）。
 
 ## 逐版本核对记录
+
+**`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。目标源码复核：`dsh-system-prompt.section()`（含 `interpolate:false`）与 `ScopedLayers` 仍在（新增 `BEHAVIOR_PROGRESS_UPDATES` 等 order、部分 `Config` 变 volatile，不改本插件 section 注册与实时求值）；`dsh-settings.describe/configure`、`configForms`、`settings.section`/`settings.action`/`settings.section.icon` 槽仍在，官方设置分区最大 order 变为 25，本插件 100 仍在内置项后；`llm/stream` waterfall 与 `dsh-compaction-basic` 的 `purpose:'compaction'` 请求路径仍在（摘要配置/裁剪策略变化不改 `options.messages` 的追加方式，业务代码未改）。单测 81/81、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主 `/status` 200（`writable:true`）、GUI 设置导航出现「额外上下文」与官方槽自定义图标、通用分区含本插件行/其他两个通用行、0 控制台报错。**未覆盖**：压缩摘要补充指令的真实模型路由 A/B（静态契约与单测同源）。
 
 **`0.3.0-rc.1`（2026-12-14，跨发布线）**：兼容线换成 `>=0.3.0-alpha.1 <0.3.1`，逐版本核对 `0.3.0-rc.1`。逐包比对：`dsh-system-prompt.section()`（含 `interpolate:false`）与 `ScopedLayers` 未变（本版只把 persona 前缀/后缀改成 volatile）；`dsh-settings.describe/configure`、`configForms`、`settings.section`/`settings.action`/`settings.section.icon` 槽、`llm/stream` waterfall 与 `dsh-compaction-basic` 的摘要路径都未变。业务代码未改。单测 81/81、`publish:check` 通过；隔离宿主 `/status` 200（`writable:true`）、分区与官方槽图标渲染、GUI 28/28、0 控制台报错。**未覆盖**：压缩摘要补充指令的真实路由 A/B（历次比对同源）。
 
@@ -139,7 +141,7 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 
 ## 配置与安装
 
-- `package.json`：`engines.dsh` 与 `dshCompatibility.range` 同源（`>=0.3.0-alpha.1 <0.3.1`），另有 `dsh.bundle.patch` + `dsh.client.platform: 'web'` + `dsh.client.inject: ['@deepseek-ai/dsh-client-ui-settings']`（浏览器侧需要 `configForms`）。
+- `package.json`：`engines.dsh` 与 `dshCompatibility.range` 同源（`>=0.4.0-alpha.1 <0.4.1`），另有 `dsh.bundle.patch` + `dsh.client.platform: 'web'` + `dsh.client.inject: ['@deepseek-ai/dsh-client-ui-settings']`（浏览器侧需要 `configForms`）。
 - `cordis.patch.yml`：一行 `insert`。**新增插件首次安装必须重启 `dsh web`**——bundle 列表只在启动时读取（`patchReload: live` 只热重载 patch 文件，不重读 bundle 列表）。
 - `install.sh` / `uninstall.sh`：兼容性检查（范围外拒绝安装）+ `npm run publish:check` + 官方 `dsh plugin --profile` 管理；卸载保留 profile 配置里的用户数据。
 

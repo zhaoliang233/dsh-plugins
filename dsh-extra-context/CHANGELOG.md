@@ -2,6 +2,13 @@
 
 本文件记录本项目的所有变更。
 
+## [0.9.0] - 2026-12-25
+
+### 变更
+
+- **跨到 `0.4.0` 发布线**：兼容线从 `>=0.3.0-alpha.1 <0.3.1` 整体换成 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对 `0.4.0-alpha.1`；`0.3.0` 及更早版本留在 `0.8.x`，范围外继续 inert。
+- 契约复核：`systemPrompt.section()`、`settings` 的 `describe/configure` 与 `configForms`、`llm/stream` waterfall 和 `dsh-compaction-basic` 的 `purpose:'compaction'` 请求路径仍在；业务代码未改。隔离真实 GUI 分区、分段与官方槽图标正常，`/status` 返回 `writable:true`；单测 81/81。
+
 ## [0.8.0] - 2026-12-15
 
 ### 变更
