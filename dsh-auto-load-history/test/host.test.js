@@ -11,6 +11,7 @@ import plugin, {
 test('keeps the Host half inert outside the audited release line', () => {
   assert.equal(classifyDshVersion('0.4.0-alpha.1+local').supported, true)
   assert.equal(classifyDshVersion('0.4.0-alpha.1+local').verified, true)
+  assert.equal(classifyDshVersion('0.4.0-rc.1').verified, true)
   assert.equal(classifyDshVersion('0.4.0-alpha.2').supported, true)
   assert.equal(classifyDshVersion('0.4.0-alpha.2').verified, false, 'same line but not individually verified')
   assert.equal(classifyDshVersion('0.4.0-rc.2').supported, true)
