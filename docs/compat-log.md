@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V9（2026-12-28，同线例行） | `0.4.0-alpha.1 → 0.4.0-rc.1` | 本机全局 DSH 已升到 `0.4.0-rc.1`，真实 profile 的飞书与 IM 两个官方扩展同步到 rc.1。7 个维护中插件补验 rc.1（`verifiedVersions` 加入 rc.1 并保留 alpha.1）；`dsh-extra-context` 修复客户端 `timer → std:timer` 注入导致插件不激活的问题。332 项单测、7 个 `publish:check`、246 图标无漂移、3 个导航图标六项几何通过；隔离真实数据验证 7 个插件启动、状态接口、设置面板、额外上下文面板、LPM 启停、归档恢复/删除、自动加载、吸顶 docked/overlay 让位、默认工作区新建与运行指示器 ongoing，0 JS 异常（仅核心 `changes.summary` 一次 404）。用户已重启真实 3080 Host（新 PID 91117，13:19:59 启动）；只读复核通过：启动图 113 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled |
 | V8（2026-12-25，跨发布线） | `0.3.0-rc.3 → 0.4.0-alpha.1` | 本机全局 DSH 已升到 `0.4.0-alpha.1`（Node 24.22.3，nvm default 24.22.3）。7 个仍维护的本地插件整体换到 `>=0.4.0-alpha.1 <0.4.1`：受管工作区适配 environment v3 与 `updateEnvironment` 保护；归档管理适配 registry 缓存变化和 JSONL `reserveDeletion` 预留；运行指示器改用 `uiSession:sessionStatus`；LPM 依赖/锁升到 `0.4.0-alpha.1`。330+ 项单测及 `publish:check` 全绿、246 图标无漂移、3 个导航图标六项全过；隔离真实数据：7 个插件加载、状态/设置/新建通用会话/受管改名拦截/归档恢复与永久删除均通过。真实 profile 已由 0.4 移除退役 Ralph，并升级 feishu/im-bundle 到 `0.4.0-alpha.1`。**用户已重启真实 3080 Host（PID 86943）；只读复核通过：真实 workspace v3、im_sessions v2、启动图 111 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled**。跨线 minor 版本已提升并完成清理；9 个提交（截至发布提交 `f4e8531`）与 7 个版本标签已推送，7 个 OIDC 发布运行全部成功，registry 版本、SLSA provenance 与 GitHub Release 三项判据逐包通过 |
 | V7（2026-12-15，弃用 + 清理） | 不涉及版本 | 用户要求把 `dsh-default-tuner` 也标记为弃用：README/AGENTS/CHANGELOG、根 `AGENTS.md` 与 `docs/compat-check.md` 同步，`install-all.sh` / `uninstall-all.sh` 的 `DEPRECATED_PLUGINS` 加入它。并从 `~/.dsh/profiles/web/cordis.patch.yml` 删除因卸载 `dsh-mcp-workbench` 而失效的顶层条目，`--dump-config` 不再报 `patch: entry not found`。 |
 | V6（2026-12-15，弃用） | 不涉及版本 | 用户要求把 `dsh-mobile-compat` 也弃用：官方 DSH 已自带移动端适配，停更、不发布；`dsh-mcp-workbench` 与 `dsh-mobile-compat` 列入默认跳过名单（更新/兼容性核对/发版），`install-all.sh` / `uninstall-all.sh` 用 `DEPRECATED_PLUGINS` 跳过二者并在汇总里报跳过数；README/AGENTS/CHANGELOG 与根 `AGENTS.md` 规则同步。 |
@@ -54,6 +55,44 @@
 | B1（2026-10-01） | `0.2.0-rc.2` | L1 两个插件跨线完成，已实机验证 |
 | A1–A3（2026-10-01） | `0.1.7-rc.2 → 0.2.0-rc.2` | 只做侦察 + 补一个缺失的版本门 |
 | 例行（2026-09-28） | `0.1.7-alpha.2 → 0.1.7-rc.2` | L1 两个插件推进；L2/L3 交接 |
+
+---
+
+## V9：本机 DSH 升级到 `0.4.0-rc.1` 与 7 个插件同线补验（2026-12-28）
+
+**运行版本 / 上一验证版本**：运行版本为全局 `@deepseek-ai/dsh@0.4.0-rc.1`（Node 26.15.1）；升级前 `0.4.0-alpha.1`，上一验证版本也是 `0.4.0-alpha.1`。本次是同线 alpha→rc，兼容范围与下界保持 `>=0.4.0-alpha.1 <0.4.1`；把 rc.1 加入 7 个插件的逐版本验证清单，仍保留 alpha.1（`dsh-extra-context` 的 timer 解析兼容两代服务键）。原 3080 进程（PID 15857）全程未停止或重启。
+
+**升级指南与逐包 diff**：目标包的 `docs/upgrade-guide` 含 `v0.4.0-alpha.1`、`v0.4.0-alpha.2`、`v0.4.0-alpha.3` 三节。相关指南：alpha.2 的 `timer → std:timer`、`workspace/session-stop` 改 `{ sessionIds }`、`session/search` → `searchStream`、`conversation-scroll-marks`、`transcript-width-variables`；alpha.3 仅 LLM map 类型声明；alpha.1 的 workspace v3 等变化已在 V8 适配。逐包规范化（去掉版本号后只比较 `.js/.cjs/.mjs`；旧全局 `0.4.0-alpha.1` 树 vs 临时 `0.4.0-rc.1` 树）显示：386 个共享包中 149 个有 JS 变化、237 个逐字相同；新增 5 个组件（`dsh-client-commands`、`dsh-client-input-trigger`、`dsh-session-search`、`dsh-session-search-sqlite`、`dsh-util-text-detection`），无移除。`dsh-client-ui-settings-general` 只增 `settingsNavigation`；`dsh-workspace` 增原生 `deleteSession` 并调整 stop 事件；`dsh-session-persistence` 增 flush 通知，JSONL 后端写入后调用它；`dsh-system-prompt`、`dsh-client-ui-session-status`、`dsh-client-store`、`dsh-client-ui-slots`、`dsh-client-ui-settings`、`dsh-app-boot`、`dsh-host-webserver`、`dsh-atomic-write` 规范化后逐字相同。`dsh-client-ui-workspace` 的源码改为流式搜索但 `UiWorkspaceService` 与工作区行标记不变；`dsh-client-ui-chat` 把 overscroll/anchor 标记移到 scrollport、`data-chat-steering-batch` 移到外层 `ChatNodeSeat`，并新增 `data-chat-empty`；会话面板新增 `data-session-panel-reserve`/`moving` 与 docked 右侧预留。`dsh-hmr`、`cordis`、`cordis-plugin-timer` 完成 `std:timer` 迁移。
+
+**逐插件判定**：
+
+| 插件 | 结论 | 关键证据 |
+|---|---|---|
+| `dsh-default-workspace` | 同线通过（仅清单） | `dsh-workspace` 新增 `deleteSession`，但 `create`/`delete`/`insertBefore`/`setTitle`/`environments.setResources` 不变；`dsh-client-ui-workspace` 搜索/编辑对话框/面板改动未改 `UiWorkspaceService`；`sidebar.footer.action` 与 `updateEnvironment` 仍在。19/19；隔离 `/status` 200，点击「新建通用会话」选中受管 Workspace 的空白会话，设置面板渲染。 |
+| `dsh-chat-archive-manager` | 同线通过（仅清单） | `notifyFlushed`/JSONL flush 通知与 `deleteSession`/stop 载荷扩展不破坏 `reserveDeletion`、`headers`、tracker 私有探针；83/83；`/status` 三能力全 `true`、`dshVersionVerified:true`；隔离真实归档会话 `POST /restore` 200（归档 1→0，目录保留）与 `POST /delete` 200（目录消失、trash 为空、journal 回到 `transaction:null`）。 |
+| `dsh-local-plugin-manager` | 同线通过（仅清单） | `dsh-plugin-manager` 仅引号格式，`dsh-app-boot`/`dsh-host-webserver`/`dsh-atomic-write` 逐字相同，`dsh-hmr` 只改 `std:timer` 注入；48/48；隔离 `/status` 200，7 个 `link:` 插件 enabled/manageable；`POST /action` 对 `dsh-extra-context` disable→enable 均 200 且回读翻转；依赖 `~0.4.0-alpha.1` 与 lockfile 未改。 |
+| `dsh-sticky-user-bubble` | 同线通过（仅清单） | 逐源核对 `use-chat-scroll`/`ChatNodeSeat`/`SessionPanel`/`ui-workspace` 的 DOM 标记与 `UiWorkspaceService`；34/34；隔离长会话 133 行：1512×900、docked 面板（预留 259.48px）时 clone `state=ready` 于 x604/y92、554×64、无遮挡；1000×700、overlay 面板时 `occlusion=shifted`、clone 可见；仅核心 `changes.summary` 一次 404。 |
+| `dsh-auto-load-history` | 同线通过（仅清单） | 会话控制器 diff 集中在搜索，`session.ts` 只改类型导入；`loadOlder({ deferConsumption })`/`consumeOlder`/`loadThrough`/`historyLoadStatus`/`hasMore` 与插槽仍在；40/40；rc.1 隔离长会话 `[data-chat-flow]` 133 行且「加载更早」消失。 |
+| `dsh-extra-context` | 已修（客户端 timer 注入） | rc.1 移除 `timer` 服务键；原 `inject: ['slots','configForms','timer']` 使客户端不激活。改为 `['slots','configForms']`，重试时经 `ctx.get('std:timer') ?? ctx.get('timer')`（及属性兜底）可选读取，兼容 alpha.1/rc.1；新增 1 条回归测试。82/82；`/status` 200、`writable:true`，设置导航与官方槽图标、额外上下文面板 5 条规则/预览、通用两个开关行均渲染。 |
+| `dsh-workspace-running-indicator` | 同线通过（仅清单） | `dsh-client-ui-session-status` 逐字相同，`uiSession:sessionStatus` 可用；sidebar 只加 `collapsed` 透传与滚动条交接，行标记不变；26/26；rc.1 隔离宿主折叠含运行中会话的工作区后出现 `data-dsh-workspace-state="ongoing"`，13 个工作区行与未分组行可见。 |
+
+**离线闸门**：7 个插件 `npm run publish:check` 全过（19/83/48/34/40/82/26，共 332 项；打包 7/9/10/8/8/8/9 文件）；`node tools/dsh-icons/build.js` 在 rc.1 上重建 246 图标（Medium 123 / Regular 123），`check.js` 无漂移；`verify-nav-icon.js --measure` 对 `dsh-extra-context`、`dsh-chat-archive-manager`、`dsh-local-plugin-manager` 六项全过（已弃用 `dsh-mcp-workbench` 跳过）。
+
+**升级与隔离宿主**：
+
+- 全局：`npm install -g @deepseek-ai/dsh@0.4.0-rc.1`；`dsh --version` = `0.4.0-rc.1`。真实 profile 只通过官方 `dsh plugin --profile web add @deepseek-ai/dsh-feishu@0.4.0-rc.1 @deepseek-ai/dsh-im-bundle@0.4.0-rc.1 --config.minimumReleaseAge=0` 把两个官方扩展及其依赖升到 rc.1；备份 package/lock 后比较确认用户 `cordis.patch.yml` 与真实存储未变。`DSH_HOME=~/.dsh dsh web --dump-config` 退出 0、stderr 0 字节、输出 82,175 字节。pnpm 提示 19 条 peer missing 与待审批 skills，但隔离宿主用同组合成功启动、扩展均加载（profile 的 builtin 服务由全局 DSH 提供，不在 profile 依赖中）。
+- 隔离副本：`DSH_HOME=/tmp/dsh-rc1-e2e.wmui8T/home`（克隆真实数据并修正 `link:` 插件符号链接；`dsh-feishu`/`dsh-im-bundle` 先升至 rc.1），用 rc.1 临时 CLI 启动 `web --no-open --port 0`。启动图 113 条含全部 7 个本地插件；带状态路由的 4 个插件（default-workspace、archive、extra-context、LPM）状态接口均为 200（extra-context 与 LPM 需各自客户端头），未认证均 401。
+- GUI（无头 Chromium 151，隔离副本真实数据）：设置页含「额外上下文 / 插件开发 / 归档管理」分区与官方槽图标，通用行含「会话历史」「吸顶用户气泡」；额外上下文面板 5 条规则/预览/总开关正常；默认工作区「新建通用会话」选中受管空白会话；归档管理真实恢复/删除成功；LPM 真实 disable→enable；长会话自动补齐 133 行且吸顶/面板让位；运行中指示器 ongoing 出现；全程无 JS 异常，只有核心 `changes.summary` 一次 404。
+- 说明：为验证升级，本次会话由临时隔离 rc.1 宿主承载（端口由 `--port 0` 动态分配），原 3080 未被替换。用户已于 13:19 自行在 Warp 重启原实例；agent 全程未停止或重启它。本次发版把 7 个插件提升为同线补丁版本：`dsh-auto-load-history@0.8.1`、`dsh-chat-archive-manager@0.8.1`、`dsh-default-workspace@0.7.1`、`dsh-extra-context@0.9.1`、`dsh-local-plugin-manager@0.9.1`、`dsh-sticky-user-bubble@0.9.1`、`dsh-workspace-running-indicator@0.4.1`（各包 CHANGELOG 已记录）。
+
+**真实宿主复核（2026-12-28 13:20，用户确认已重启）**：
+
+- 旧 PID 15857 已不在；`127.0.0.1:3080` 新监听进程为 PID 91117，13:19:59 启动，命令为 Node 26.15.1 下的 `dsh web --no-open`；`dsh --version` = `0.4.0-rc.1`。未由 agent 停止或重启。
+- 用 `~/.dsh/.credentials.yaml` 的 `client-connection/browser-session` secret 签发 5 分钟只读 cookie（只发 GET）：`GET /` 200，`__DSH_BOOT__.release.version=0.4.0-rc.1`（commit `ffc697b`）、`rev=55c713c10571`，`entries=113`，含全部 7 个本地客户端插件且 rev 与隔离验证一致；未认证 `/dsh-default-workspace/status` 为 401。
+- 带 cookie 的 4 个状态接口全部 200：default-workspace `ok:true`、`workspaceId=85bbf9dd-…`、`environmentId=78123440-…`、目录 `~/.dsh/workspaces/default`；archive 三能力全 `true`、`dshVersionVerified:true`；extra-context `writable:true`、`enabled:true`；LPM `available:true`、`verifiedVersion:true`，7 个 `link:` 插件全部 `enabled:true`/`status:enabled`/`manageable:true`。
+- 真实存储只读回读：`workspace.json` 为 v3（12 workspaces / 12 environments / 0 archived），`schedule.json` 为 v3，`im_sessions.json` 为 v2。没有对真实 Host 发起任何写请求，也没有再次改动真实数据。
+
+**未覆盖**：受管工作区改名/改目录 GUI 点击、归档原生 UI 删除并发与运行中会话卸载后的新输入竞态、sticky 四档视口 × 两场景完整六项几何矩阵与 hover 展开上限、extra-context 压缩摘要真实模型 A/B、运行指示器 waiting/unread/failed 与 hover 让位、LPM 摘除→官方页装回端到端。
 
 ---
 
