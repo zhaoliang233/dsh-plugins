@@ -273,6 +273,7 @@
 | `dsh-default-workspace` | `0.7.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
 | `dsh-extra-context` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
 | `dsh-im-progress-card` | `0.1.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 首发；同日 0.1.1 修正等待态显示） |
+| `dsh-im-thread-sessions` | `0.1.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 首发：按话题隔离 IM 会话） |
 | `dsh-local-plugin-manager` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁；依赖 dsh-atomic-write `~0.4.0-alpha.1`） |
 | `dsh-sticky-user-bubble` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
 | `dsh-workspace-running-indicator` | `0.4.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |

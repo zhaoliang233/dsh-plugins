@@ -33,7 +33,7 @@
 
 ## 安装与发布
 
-- npm 包名 `dsh-im-thread-sessions` 于 2026-12-28 查询返回 E404，未被占用。
+- npm 包名 `dsh-im-thread-sessions` 于 2026-12-28 查询返回 E404，未被占用；同日首发 `0.1.0`（占位版本发布后配 `npm trust github dsh-im-thread-sessions --file release.yml --repository zhaoliang233/dsh-plugins --allow-publish`，再推 tag `dsh-im-thread-sessions-v0.1.0` 走 OIDC；registry 版本、SLSA provenance、GitHub Release 与 tag 命名空间四项核对通过）。
 - 本机开发：`./install.sh` 走 `link:` 挂载；`./uninstall.sh` 移除。装进 profile 后需重启 dsh web。
 - 首次发布按仓库根 `AGENTS.md` 的 OIDC 流程：先发占位版本 `0.0.1`，配置 trusted publisher（`zhaoliang233/dsh-plugins`、`release.yml`），再推 tag `dsh-im-thread-sessions-v0.1.0`。
 - 打包白名单由 `scripts/check-pack.js` 精确断言；`install.sh`、`test/`、`AGENTS.md`、`scripts/` 不进入 npm 包。
