@@ -207,12 +207,12 @@ export function buildMarkdown(activity, options = {}) {
   if (task !== '') blocks.push(`任务：${task}`)
 
   if (!final) {
-    const current = [...tools].reverse().find(tool => tool.status === 'running') ?? tools.at(-1)
+    const current = [...tools].reverse().find(tool => tool.status === 'running')
     if (current) {
       const summary = inlineSummary(toolSummary(current.name, current.args))
       blocks.push(`当前：${toolLabel(current.name)}${summary === '' ? '' : ` · \`${summary}\``}`)
     } else {
-      blocks.push('当前：正在思考…')
+      blocks.push('当前：正在思考下一步…')
     }
     const lastText = texts.at(-1)?.text
     if (lastText) {

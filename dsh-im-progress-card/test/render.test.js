@@ -28,6 +28,20 @@ test('运行中显示当前动作、耗时与最近步骤', () => {
   assert.match(markdown, /⏳ 搜索内容/u)
 })
 
+test('没有运行中的工具时当前显示等待下一步，不重复上一条已完成步骤', () => {
+  const markdown = buildMarkdown({
+    ...base,
+    segments: [
+      { kind: 'tool', callId: '1', name: 'bash', args: '{"command":"git status"}', status: 'done' },
+      { kind: 'tool', callId: '2', name: 'cua_run_code', args: '{"description":"查找 Zealot 渠道与相关发布页面链接"}', status: 'done' },
+    ],
+  }, { final: false, now: 1_125_000 })
+  assert.match(markdown, /当前：正在思考下一步…/u)
+  assert.doesNotMatch(markdown, /当前：cua_run_code/u)
+  assert.match(markdown, /✅ cua_run_code · `查找 Zealot 渠道与相关发布页面链接`/u)
+  assert.equal(toolLabel('cua_run_code'), 'cua_run_code')
+})
+
 test('结束时显示用时、错误和补发回复', () => {
   const done = buildMarkdown({
     ...base,
