@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-im-progress-card
+      name: dsh-im-progress-card
+      config:
+        rendererId: progress-card
+        maxSteps: 6
+        throttleMs: 2000
+        tickMs: 5000

@@ -1,5 +1,5 @@
 # 每次 push / PR 校验已发布插件，不发布任何东西。
-# 矩阵覆盖 9 个已上架插件；dsh-default-tuner 是历史缺口（发布时未纳入矩阵），
+# 矩阵覆盖 10 个已上架插件；dsh-default-tuner 是历史缺口（发布时未纳入矩阵），
 # 它的闸门暂由本机 publish:check 承担，补进矩阵前先跑一遍 node 20。
 # 发布前的本地闸门与发布工作流各自独立跑同一套 publish:check。
 # 复用各插件自己的发布门禁：check（语法与 shell）→ test（node --test）→ pack:check（打包白名单）。
@@ -32,6 +32,7 @@ jobs:
           - dsh-chat-archive-manager
           - dsh-default-workspace
           - dsh-extra-context
+          - dsh-im-progress-card
           - dsh-local-plugin-manager
           - dsh-mcp-workbench
           - dsh-mobile-compat

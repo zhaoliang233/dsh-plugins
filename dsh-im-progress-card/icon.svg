@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="IM progress card">
+  <rect x="5" y="5" width="38" height="38" rx="9" fill="#2563eb"/>
+  <rect x="12" y="14" width="24" height="4" rx="2" fill="#fff"/>
+  <rect x="12" y="22" width="18" height="4" rx="2" fill="#bfdbfe"/>
+  <rect x="12" y="30" width="12" height="4" rx="2" fill="#93c5fd"/>
+</svg>

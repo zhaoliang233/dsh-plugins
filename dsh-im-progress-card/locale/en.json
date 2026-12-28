@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "IM progress card",
+    "description": "Streams a live progress card into IM chats with the current action, recent tool calls, and elapsed time."
+  }
+}
