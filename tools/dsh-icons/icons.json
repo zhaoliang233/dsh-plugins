@@ -2,13 +2,13 @@
   "generatedBy": "tools/dsh-icons/build.js",
   "dsh": {
     "package": "@deepseek-ai/dsh",
-    "version": "0.4.0-alpha.1"
+    "version": "0.4.0-rc.1"
   },
   "source": {
     "module": "@deepseek-ai/dsh-client-ui-primitives",
     "asset": "node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/client.js",
     "kind": "dynamic",
-    "sha1": "13224c1f0bf54a53e6fd44d8827935b5d43c858b"
+    "sha1": "0a357798316451c5d3bc87e0ca916eb26495245f"
   },
   "counts": {
     "icons": 246,
@@ -534,7 +534,6 @@
       "keywords": [],
       "usedBy": [
         "chat",
-        "code-viewer",
         "commands",
         "conversation",
         "cordis",
@@ -1114,7 +1113,6 @@
       "keywords": [],
       "usedBy": [
         "chat",
-        "code-viewer",
         "file-actions",
         "open-in-app",
         "primitives",
@@ -3505,7 +3503,6 @@
       "keywords": [],
       "usedBy": [
         "chat",
-        "code-viewer",
         "plugin-manager",
         "plugin-market",
         "primitives",
@@ -4178,6 +4175,7 @@
       "keywords": [],
       "usedBy": [
         "agent-preset",
+        "agent-team",
         "approval",
         "attachment",
         "chat",
@@ -4189,6 +4187,7 @@
         "open-in-app",
         "plugin-manager",
         "plugin-market",
+        "plugin-recommendations",
         "primitives",
         "read-aloud",
         "schedule",
