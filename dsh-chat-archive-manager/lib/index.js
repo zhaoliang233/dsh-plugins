@@ -23,7 +23,7 @@ export const CLIENT_HEADER = 'x-dsh-chat-archive-manager-client'
  */
 export const DSH_COMPATIBILITY_RANGE = '>=0.4.0-alpha.1 <0.4.1'
 /** 逐版本核对过的版本；四处同源由 `test/manifest.test.js` 守卫。 */
-export const VERIFIED_DSH_VERSIONS = ['0.4.0-alpha.1']
+export const VERIFIED_DSH_VERSIONS = ['0.4.0-alpha.1', '0.4.0-rc.1']
 
 /**
  * 兼容发布线的**发布线本体**：只覆盖这一个 patch 系列（`0.2.1`、`0.2.1-<channel>.N`）。

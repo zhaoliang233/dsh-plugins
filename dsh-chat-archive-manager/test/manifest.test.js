@@ -29,7 +29,7 @@ test('declares a publishable dual Host and browser bundle', () => {
     policy: 'compatible-release-line',
     package: '@deepseek-ai/dsh',
     range: '>=0.4.0-alpha.1 <0.4.1',
-    verifiedVersions: ['0.4.0-alpha.1'],
+    verifiedVersions: ['0.4.0-alpha.1', '0.4.0-rc.1'],
     futureVersionsRequireCapabilityChecks: true
   })
   assert.equal(manifest.dshCompatibility.range, DSH_COMPATIBILITY_RANGE)
@@ -37,7 +37,7 @@ test('declares a publishable dual Host and browser bundle', () => {
   assert.equal(manifest.engines.dsh, manifest.dshCompatibility.range, 'engines.dsh must stay in sync with the declared range')
   // 四处同源：manifest / engines / install.sh / 本文档。
   assert.equal(installScript.includes(`DSH_COMPATIBILITY_RANGE="${DSH_COMPATIBILITY_RANGE}"`), true)
-  assert.equal(installScript.includes(`DSH_VERIFIED_VERSIONS="0.4.0-alpha.1"`), true)
+  assert.equal(installScript.includes(`DSH_VERIFIED_VERSIONS="0.4.0-alpha.1 0.4.0-rc.1"`), true)
   // 版本门必须从「发布线 + 下界」派生，不能把下界的 channel 写进正则：下界是 alpha 时，
   // 同线内更低的序列号（alpha.0/alpha.1）与更早发布线都要挡住，lib 与 install.sh 共用同一套优先级。
   assert.equal(installScript.includes('DSH_RELEASE_LINE="0.4.0"'), true)
@@ -54,6 +54,7 @@ test('keeps the runtime gate inert outside the verified release line', () => {
   assert.deepEqual(classifyDshVersion('0.4.0-alpha.1+local'), {
     supported: true, verified: true, normalized: '0.4.0-alpha.1'
   })
+  assert.equal(classifyDshVersion('0.4.0-rc.1').verified, true, 'rc.1 is individually audited on this line')
   assert.equal(classifyDshVersion('0.4.0-alpha.2').supported, true)
   assert.equal(classifyDshVersion('0.4.0-alpha.2').verified, false)
   assert.equal(classifyDshVersion('0.4.0-alpha.3').verified, false, 'an unaudited prerelease only warns')
