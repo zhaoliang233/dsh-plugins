@@ -128,6 +128,7 @@ test('runtime version gate stays inert outside the audited release line', async 
   assert.deepEqual(classifyDshVersion('0.4.0-alpha.1+local'), {
     supported: true, verified: true, normalized: '0.4.0-alpha.1'
   })
+  assert.equal(classifyDshVersion('0.4.0-rc.1').verified, true, 'rc.1 was individually audited on this line')
   assert.equal(classifyDshVersion('0.4.0-alpha.2').supported, true)
   assert.equal(classifyDshVersion('0.4.0-alpha.2').verified, false, 'same line but not individually verified')
   assert.equal(classifyDshVersion('0.4.0-beta.1').supported, true, 'beta 档位高于 alpha 下界')

@@ -6,7 +6,9 @@
 
 ## 逐版本核对记录
 
-当前兼容线 `>=0.4.0-alpha.1 <0.4.1`；逐版本证据见 `docs/compat-log.md` 的 J5 / J1 / N2 与本轮 V8 记录。
+当前兼容线 `>=0.4.0-alpha.1 <0.4.1`；逐版本证据见 `docs/compat-log.md` 的 J5 / J1 / N2 及 V8 / V9 记录。
+
+**`0.4.0-rc.1`（2026-12-28，同线例行）**：兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，逐版本补验 `0.4.0-rc.1`。逐包规范化 diff：`dsh-workspace` 新增 `deleteSession` 与 `deletion` 类型，但 `create`/`delete`/`insertBefore`/`setTitle`/`environments.setResources` 未变；`dsh-api-workspace-controller` 与 `dsh-client-ui-workspace` 的改动集中在流式搜索、会话面板与编辑工作区，`UiWorkspaceService`（`startSession`、`updateEnvironment`、`editProject`）未变，`sidebar.footer.action` 仍在。业务代码未改，只更新版本门清单、测试与文档。单测 19/19、`publish:check` 通过；隔离 rc.1 宿主 `/status` 200（含 `workspaceId`/`environmentId`），启动图含本包，点击「新建通用会话」后选中受管 Workspace 的空白会话，设置面板可见，0 控制台报错。**未覆盖**：受管工作区改名/改目录拦截的 GUI 点击（Host/Client 拦截与回滚仍由单测覆盖）。
 
 **`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。目标 `dsh-workspace` 存储域升到 v3，`Workspace.path`/`Workspace.status()` 移除，目录改由 `registry.environments.mainDirectory(workspace.defaultEnvironmentId)` 读取；`ensureManagedWorkspace()` 按默认环境主目录（含真实路径规范化）识别既有受管 Workspace，并校验 `create()` 返回实体的 `defaultEnvironmentId` 与主目录。`protectManagedWorkspace()` 除 create/delete/insertBefore/setTitle 外，拦截 `registry.environments.setResources(managedEnvironmentId, …)` 拒绝修改受管文件夹；`/status` 增返 `environmentId`。Client 拦截列表加入 `workspaces.updateEnvironment(environmentId, resources)`，拒绝改受管默认环境或其他指向受管目录的环境，并按 `workspaceId`/`defaultEnvironmentId`/`path` 识别受管行；仍使用 `uiWorkspace.startSession(workspaceId, { clearPreviousDraft: false })` 与 `sidebar.footer.action`。单测 19/19、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主 `/status` 200 且返回环境 id、GUI 列出真实/受管 Workspace（受管「通用会话」可见）、点击「新建通用会话」实际新建并选中会话、设置面板含三个插件分区、0 控制台报错。GUI 实测还覆盖了编辑受管工作区的改名拦截：输入新标题保存后对话框显示「保存失败，请重试。」，工作区标题保持「通用会话」。**未覆盖**：GUI 改文件夹提交的错误提示（Host/Client 方法拦截与回滚由单测覆盖）。
 

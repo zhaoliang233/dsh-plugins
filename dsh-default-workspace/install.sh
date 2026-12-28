@@ -4,7 +4,7 @@ set -euo pipefail
 PLUGIN_DIR="$(cd "$(dirname "$0")" && pwd)"
 DSH_PROFILE="${DSH_PROFILE:-web}"
 DSH_COMPATIBILITY_RANGE=">=0.4.0-alpha.1 <0.4.1"
-DSH_VERIFIED_VERSIONS="0.4.0-alpha.1"
+DSH_VERIFIED_VERSIONS="0.4.0-alpha.1 0.4.0-rc.1"
 # 发布线与下界：必须与 lib/index.js 的 DSH_RELEASE_LINE / DSH_RELEASE_FLOOR 同源。
 DSH_RELEASE_LINE="0.4.0"
 DSH_RELEASE_FLOOR_CHANNEL="alpha"
