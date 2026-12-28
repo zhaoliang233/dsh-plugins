@@ -43,7 +43,7 @@ test('declares one compatible-release-line dual Host and Settings-section bundle
     policy: 'compatible-release-line',
     package: '@deepseek-ai/dsh',
     range: DSH_COMPATIBILITY_RANGE,
-    verifiedVersions: ['0.4.0-alpha.1'],
+    verifiedVersions: ['0.4.0-alpha.1', '0.4.0-rc.1'],
     futureVersionsRequireCapabilityChecks: true
   })
   assert.equal(installScript.includes(`DSH_COMPATIBILITY_RANGE="${DSH_COMPATIBILITY_RANGE}"`), true)
