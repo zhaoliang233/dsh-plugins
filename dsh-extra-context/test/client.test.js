@@ -432,11 +432,13 @@ function mountPanel(handler, hooks = {}, options = {}) {
         replace: async () => ({ ok: true })
       }
     },
-    timer: {
-      timeout: (callback, delay) => {
-        // 只记录：自动写入（debounce）已移除，测试用它断言"没有任何延时写入"。
-        timers.push({ callback, delay })
-        return () => {}
+    std: {
+      timer: {
+        timeout: (callback, delay) => {
+          // 只记录：自动写入（debounce）已移除，测试用它断言"没有任何延时写入"。
+          timers.push({ callback, delay })
+          return () => {}
+        }
       }
     },
     slots: {
@@ -554,9 +556,20 @@ function textareaCount(tree) {
 test('bundle 以 CJS 惰性模型导出插件对象', () => {
   const plugin = loadPlugin()
   assert.equal(definition.id, 'dsh-extra-context')
-  assert.deepEqual(plugin.inject, ['slots', 'configForms', 'timer'])
+  assert.deepEqual(plugin.inject, ['slots', 'configForms'])
   assert.equal(typeof plugin.apply, 'function')
   assert.equal(typeof plugin.__internals, 'object')
+})
+
+test('timer 服务兼容 rc.1 的 std:timer 与旧版 timer 键', () => {
+  const plugin = loadPlugin()
+  const legacy = { timeout() {} }
+  const modern = { timeout() {} }
+  assert.equal(plugin.__internals.resolveTimerService({ timer: legacy }), legacy)
+  assert.equal(plugin.__internals.resolveTimerService({ std: { timer: modern }, timer: legacy }), modern)
+  assert.equal(plugin.__internals.resolveTimerService({ get: name => name === 'std:timer' ? modern : undefined }), modern)
+  assert.equal(plugin.__internals.resolveTimerService({ get: name => name === 'timer' ? legacy : undefined }), legacy)
+  assert.equal(plugin.__internals.resolveTimerService({}), undefined)
 })
 
 test('apply 绑定设置条目并注册设置页分区', () => {
@@ -935,7 +948,7 @@ test('apply 必须按 0.1.7 契约绑定设置条目：configForms.get(<条目 i
   }
   plugin.apply(ctx, {})
   assert.deepEqual(bound, ['dsh-extra-context'], '必须按条目 id 取控制器（与宿主 SETTINGS_ENTRY 同源）')
-  assert.deepEqual(plugin.inject, ['slots', 'configForms', 'timer'])
+  assert.deepEqual(plugin.inject, ['slots', 'configForms'])
 
   // 缺 configForms 服务时必须降级为只读而不是抛错：面板仍能显示宿主状态。
   const degraded = loadPlugin()

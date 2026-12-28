@@ -98,6 +98,7 @@ const STUB_SCHEMASTERY_SOURCE = [
 
 test('版本门只放行已核对的 0.2.3 兼容线', () => {
   assert.deepEqual(classifyDshVersion('0.4.0-alpha.1'), { supported: true, verified: true, normalized: '0.4.0-alpha.1' })
+  assert.deepEqual(classifyDshVersion('0.4.0-rc.1'), { supported: true, verified: true, normalized: '0.4.0-rc.1' })
   // 当前部署实际运行的版本：必须落在"已逐版本核对"清单里，
   // 否则每次启动都退化成"同线未验证"告警，等于没核对。
   assert.equal(classifyDshVersion('0.4.0-alpha.2').supported, true, '同线更高 alpha 可运行')

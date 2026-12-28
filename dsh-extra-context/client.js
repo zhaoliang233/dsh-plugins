@@ -94,10 +94,21 @@ window.__ModuleLoader__.load({
      */
     const SETTINGS_ENTRY = 'dsh-extra-context'
 
-    const inject = ['slots', 'configForms', 'timer']
+    const inject = ['slots', 'configForms']
 
     /** apply() 捕获的插件上下文：组件内的计时器必须挂在它下面才能随插件卸载清理。 */
     let pluginCtx = null
+
+    /**
+     * timer 是可选的写入节拍，不放进 inject：rc.1 起服务键是 std:timer，alpha.1 是 timer，
+     * 两边任一缺失都不该让整个设置页不激活。
+     */
+    function resolveTimerService(context) {
+      if (context === null || typeof context !== 'object') return undefined
+      const get = typeof context.get === 'function' ? context.get.bind(context) : null
+      const current = get === null ? undefined : get('std:timer') ?? get('timer')
+      return current ?? context.std?.timer ?? context.timer
+    }
 
     // #region 纯工具函数（无 React、无服务依赖，便于单测）
 
@@ -1024,7 +1035,7 @@ window.__ModuleLoader__.load({
         failedRef.current = null
         // 用 timer 让重试离开本次点击的渲染周期，避免与设置服务的写入栅栏撞车；
         // 没有 timer 服务时直接写，不因为可选服务缺失而让重试失效。
-        const timer = pluginCtx && pluginCtx.timer
+        const timer = resolveTimerService(pluginCtx)
         if (timer !== undefined && typeof timer.timeout === 'function') timer.timeout(() => void flush(retry), 0)
         else void flush(retry)
       }
@@ -1322,7 +1333,8 @@ window.__ModuleLoader__.load({
       navIconMaskSource,
       navIconSymbolSource,
       patchSettingsNavIcon,
-      installNavIconPatch
+      installNavIconPatch,
+      resolveTimerService
     })
 
     return module.exports

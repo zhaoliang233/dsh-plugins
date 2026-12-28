@@ -1,6 +1,6 @@
 {
   "name": "dsh-extra-context",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -33,7 +33,8 @@
     "package": "@deepseek-ai/dsh",
     "range": ">=0.4.0-alpha.1 <0.4.1",
     "verifiedVersions": [
-      "0.4.0-alpha.1"
+      "0.4.0-alpha.1",
+      "0.4.0-rc.1"
     ],
     "futureVersionsRequireCapabilityChecks": true
   },

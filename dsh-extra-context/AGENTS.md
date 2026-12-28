@@ -1,9 +1,11 @@
 # dsh-extra-context — 技术说明（AGENTS.md）
 
 > 面向在本工作区继续开发/排查的 agent；用户文档见 `README.md`。
-> 目标 DSH `0.4.0-alpha.1`，兼容线 `>=0.4.0-alpha.1 <0.4.1`，逐版本核对的是 `0.4.0-alpha.1`（见 `lib/index.js` 的 `VERIFIED_DSH_VERSIONS`）。
+> 目标 DSH `0.4.0-rc.1`，兼容线 `>=0.4.0-alpha.1 <0.4.1`，已逐版本核对 `0.4.0-alpha.1` 与 `0.4.0-rc.1`（见 `lib/index.js` 的 `VERIFIED_DSH_VERSIONS`）。
 
 ## 逐版本核对记录
+
+**`0.4.0-rc.1`（2026-12-28，同线例行，客户端适配）**：兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，逐版本补验 `0.4.0-rc.1`。rc.1 将 `timer` 服务键迁到 `std:timer`，旧 `inject: ['slots','configForms','timer']` 会让整个客户端插件不激活；已把 `timer` 从硬依赖移除，写入重试改为经 `ctx.get('std:timer') ?? ctx.get('timer')`（以及 `ctx.std.timer`/`ctx.timer` 兜底）可选读取，兼容 alpha.1 与 rc.1，服务缺失时仍直接写入，并新增 1 条服务键回归测试。其余契约：`dsh-system-prompt` 规范化后相同；`dsh-settings` 仅引号格式变化；`dsh-client-ui-settings-general` 只新增 `settingsNavigation` 与卸载清理（slot 顺序未变）；`dsh-llm` 的 `llm/stream` waterfall 与 `dsh-compaction-basic` 的 `purpose:'compaction'` 请求路径仍在（摘要默认阈值/输出预算有调整，不影响追加消息）。单测 82/82、`publish:check` 通过；隔离 rc.1 `/status` 200（`writable:true`），启动图含本包，设置导航出现「额外上下文」与官方槽图标，面板渲染 5 条规则、预览与总开关，通用设置含「会话历史」「吸顶用户气泡」，0 控制台报错。**未覆盖**：压缩摘要补充指令的真实模型路由 A/B（同源静态核对与单测）。
 
 **`0.4.0-alpha.1`（2026-12-25，跨发布线）**：兼容线换成 `>=0.4.0-alpha.1 <0.4.1`。目标源码复核：`dsh-system-prompt.section()`（含 `interpolate:false`）与 `ScopedLayers` 仍在（新增 `BEHAVIOR_PROGRESS_UPDATES` 等 order、部分 `Config` 变 volatile，不改本插件 section 注册与实时求值）；`dsh-settings.describe/configure`、`configForms`、`settings.section`/`settings.action`/`settings.section.icon` 槽仍在，官方设置分区最大 order 变为 25，本插件 100 仍在内置项后；`llm/stream` waterfall 与 `dsh-compaction-basic` 的 `purpose:'compaction'` 请求路径仍在（摘要配置/裁剪策略变化不改 `options.messages` 的追加方式，业务代码未改）。单测 81/81、`publish:check` 通过；隔离 0.4.0-alpha.1 宿主 `/status` 200（`writable:true`）、GUI 设置导航出现「额外上下文」与官方槽自定义图标、通用分区含本插件行/其他两个通用行、0 控制台报错。**未覆盖**：压缩摘要补充指令的真实模型路由 A/B（静态契约与单测同源）。
 
@@ -195,7 +197,7 @@ npm test
 npm run pack:check
 ```
 
-- 当前测试 81 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、拖拽排序（三条入口）、导航图标补丁、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
+- 当前测试 82 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、拖拽排序（三条入口）、导航图标补丁、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
 - 关键守卫：`test/host.test.js` 的版本门/定位/合并优先级；`test/client.test.js` 的渲染/写入/预览/样式；`test/manifest.test.js` 的四处同源与 `Config` 导出。
 - 历史逐轮数据与注入缺陷验证见 `docs/compat-log.md` 的 F1 等轮次；真实部署已验证 `/status`、设置分区、写盘、新会话自动带入上下文。
 - 导航图标补丁的几何用 `node tools/dsh-icons/verify-nav-icon.js --plugin dsh-extra-context --measure` 离线量；裸 `/plugins/<id>/client.js` 取不到，客户端加载只能看页面现象。
