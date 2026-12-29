@@ -1,0 +1,71 @@
+{
+  "name": "dsh-im-session-organizer",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
+    "directory": "dsh-im-session-organizer"
+  },
+  "homepage": "https://github.com/zhaoliang233/dsh-plugins/tree/main/dsh-im-session-organizer#readme",
+  "bugs": "https://github.com/zhaoliang233/dsh-plugins/issues",
+  "description": "把 IM（机器人）托管的 DSH 会话归入同目录工作区，并按首条 IM 消息自动命名。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "dshCompatibility": {
+    "policy": "compatible-release-line",
+    "package": "@deepseek-ai/dsh",
+    "range": ">=0.4.0-alpha.1 <0.4.1",
+    "verifiedVersions": [
+      "0.4.0-rc.1"
+    ],
+    "futureVersionsRequireCapabilityChecks": true
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "docs"
+  ],
+  "scripts": {
+    "check": "node --check lib/index.js && node --check lib/organizer.js && node --check scripts/check-pack.js && bash -n install.sh && bash -n uninstall.sh",
+    "test": "node --test test/*.test.js",
+    "pack:check": "node scripts/check-pack.js",
+    "publish:check": "npm run check && npm test && npm run pack:check",
+    "prepublishOnly": "npm run publish:check"
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.4.0-alpha.1 <0.4.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "im",
+    "feishu",
+    "lark",
+    "session",
+    "workspace",
+    "title"
+  ]
+}

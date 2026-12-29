@@ -33,7 +33,7 @@
 
 - 飞书群机器人默认只有 `im:message.group_at_msg:readonly`，平台只推送 `@机器人` 的消息；因此话题里每条消息都需要 `@机器人`。若后续给应用加上“接收群聊所有消息”权限，需要另加“话题内未 @ 的消息也路由”的开关（当前 `!addressed` 直接 `next()`）。
 - 私聊没有话题概念，仍走机器人原本的分派会话；普通群里基于消息建的话题线程同样会被当作 thread chat 处理。
-- 话题会话与内置分派会话一样不在 `workspace.attachSession` 里登记（宿主侧现状）。
+- 话题会话与内置分派会话一样不在 `workspace.attachSession` 里登记（宿主侧现状）；工作区归组与 IM 消息来源的兜底标题由独立插件 `dsh-im-session-organizer` 补（用 `im.sessions.hosted()` 识别直接托管会话，不依赖本插件）。
 
 ## 安装与发布
 

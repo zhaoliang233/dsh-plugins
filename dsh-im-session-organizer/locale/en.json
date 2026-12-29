@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "IM session organizer",
+    "description": "Files bot-hosted (IM) DSH sessions into the workspace with the same main directory and titles untitled IM sessions from their first message.",
+    "detail": "docs/DETAIL.md"
+  }
+}

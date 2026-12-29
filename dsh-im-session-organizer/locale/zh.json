@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "IM 会话归位与命名",
+    "description": "把机器人（IM）托管的 DSH 会话自动归入主目录相同的工作区，并按首条消息给未命名会话生成标题。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
