@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V10（2026-12-29，插件页迭代发布） | 保持 `0.4.0-rc.1` / `>=0.4.0-alpha.1 <0.4.1` | 9 个维护中插件按同线 minor 发布：插件页图标与本地化详情文档、插件页设置入口（bundle.settings / 详情徽标与信息区块）、清理旧 DOM 图标补丁、进度卡官方 SettingsForm + 独立设置页、运行指示器开关进入「设置 → 通用 → 常规」、IM 启用引导、设置菜单图标对齐修复。361 项单测、9 个 `publish:check` 全过；隔离 `0.4.0-rc.1` 宿主启动图含 9 个插件、4 个状态接口 200；提交 `a14691c`，9 个 Release 工作流成功，registry / SLSA provenance / GitHub Release / tag 命名空间逐包通过 |
 | V9（2026-12-28，同线例行） | `0.4.0-alpha.1 → 0.4.0-rc.1` | 本机全局 DSH 已升到 `0.4.0-rc.1`，真实 profile 的飞书与 IM 两个官方扩展同步到 rc.1。7 个维护中插件补验 rc.1（`verifiedVersions` 加入 rc.1 并保留 alpha.1）；`dsh-extra-context` 修复客户端 `timer → std:timer` 注入导致插件不激活的问题。332 项单测、7 个 `publish:check`、246 图标无漂移、3 个导航图标六项几何通过；隔离真实数据验证 7 个插件启动、状态接口、设置面板、额外上下文面板、LPM 启停、归档恢复/删除、自动加载、吸顶 docked/overlay 让位、默认工作区新建与运行指示器 ongoing，0 JS 异常（仅核心 `changes.summary` 一次 404）。用户已重启真实 3080 Host（新 PID 91117，13:19:59 启动）；只读复核通过：启动图 113 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled。同线补丁版本 `0.8.1/0.8.1/0.7.1/0.9.1/0.9.1/0.9.1/0.4.1` 已发布，7 个 Release 工作流成功，registry、SLSA provenance 与 GitHub Release 逐包通过 |
 | V8（2026-12-25，跨发布线） | `0.3.0-rc.3 → 0.4.0-alpha.1` | 本机全局 DSH 已升到 `0.4.0-alpha.1`（Node 24.22.3，nvm default 24.22.3）。7 个仍维护的本地插件整体换到 `>=0.4.0-alpha.1 <0.4.1`：受管工作区适配 environment v3 与 `updateEnvironment` 保护；归档管理适配 registry 缓存变化和 JSONL `reserveDeletion` 预留；运行指示器改用 `uiSession:sessionStatus`；LPM 依赖/锁升到 `0.4.0-alpha.1`。330+ 项单测及 `publish:check` 全绿、246 图标无漂移、3 个导航图标六项全过；隔离真实数据：7 个插件加载、状态/设置/新建通用会话/受管改名拦截/归档恢复与永久删除均通过。真实 profile 已由 0.4 移除退役 Ralph，并升级 feishu/im-bundle 到 `0.4.0-alpha.1`。**用户已重启真实 3080 Host（PID 86943）；只读复核通过：真实 workspace v3、im_sessions v2、启动图 111 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled**。跨线 minor 版本已提升并完成清理；9 个提交（截至发布提交 `f4e8531`）与 7 个版本标签已推送，7 个 OIDC 发布运行全部成功，registry 版本、SLSA provenance 与 GitHub Release 三项判据逐包通过 |
 | V7（2026-12-15，弃用 + 清理） | 不涉及版本 | 用户要求把 `dsh-default-tuner` 也标记为弃用：README/AGENTS/CHANGELOG、根 `AGENTS.md` 与 `docs/compat-check.md` 同步，`install-all.sh` / `uninstall-all.sh` 的 `DEPRECATED_PLUGINS` 加入它。并从 `~/.dsh/profiles/web/cordis.patch.yml` 删除因卸载 `dsh-mcp-workbench` 而失效的顶层条目，`--dump-config` 不再报 `patch: entry not found`。 |
@@ -57,6 +58,27 @@
 | 例行（2026-09-28） | `0.1.7-alpha.2 → 0.1.7-rc.2` | L1 两个插件推进；L2/L3 交接 |
 
 ---
+
+## V10：插件页体验与设置同步迭代发布（2026-12-29）
+
+**用户请求**：基于当前最新的 DSH 版本（`0.4.0-rc.1`）为启用的 9 个插件提优化迭代并全部落地；随后追加：运行指示器开关放进「设置 → 通用 → 常规」、进度卡设置界面样式修复并在设置菜单增加独立设置页、修复设置菜单里自研插件图标与文字未对齐。
+
+**发布内容**（兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，同线 minor）：
+
+- 9 个插件补齐 `icon.svg`、`meta.detail` 与中英 `docs/DETAIL*.md`，同步 `exports` / `files` / `scripts/check-pack.js`；补齐 locale 资源（`meta.title`/`meta.description`）。
+- 设置同步：`auto-load-history` / `sticky-user-bubble` / `default-workspace` / `running-indicator` 新增 `plugins.bundle.settings` 开关或状态区块；`extra-context` / `chat-archive-manager` 在插件页加摘要入口与可选「打开完整设置」按钮（`settingsNavigation` 仅 rc.1 起，缺失时只显示提示）；`running-indicator` 另注册 `settings.general.item`（id `dsh-workspace-running-indicator/preference`，order 130，位于「设置 → 通用 → 常规」）。
+- 清理：`extra-context` / `chat-archive-manager` / `local-plugin-manager` 删除 0.4.0 线内多余的设置导航 DOM 图标补丁、`settings.action` 挂载点与相关样式/测试；设置菜单图标组件统一直接返回图标元素（不再包 `<span>`，修复与文字错位）。
+- `local-plugin-manager`：保留设置页「插件开发」聚合面板，新增 `plugins.detail.badge`（本地源码徽标）与 `plugins.detail.section`（源码路径、loader 行、说明、状态）。
+- `im-progress-card`：新增 Host `Config` schema（schemastery，4 字段 volatile）；新增 `client.js`（官方 `SettingsForm`/`SettingsFormModel`/`SettingsValueField` 行配置与 `settings.section` 独立设置页 id `im-progress-card`、order 150、含官方图标槽、启用引导）；修复样式表新建未写入 `textContent` 导致的裸表单。
+- `im-thread-sessions`：新增 `client.js` 启用引导；两个 IM 插件补充 `dsh.client` web 声明与注入依赖。
+- 文档：根 `AGENTS.md` 新增「插件页设置入口」「有独立设置 UI 必须有设置页（用户规则）」「设置菜单图标不外包 span」「`settings.section` order 150 分配」等约定；各插件 AGENTS/README/CHANGELOG 同步。
+
+**验证**：
+
+- 9 个插件 `npm run publish:check` 全过：单测 76 / 41 / 34 / 84 / 46 / 20 / 27 / 19 / 14，共 361 项；打包白名单全部通过。
+- 隔离 `0.4.0-rc.1` 宿主（临时 `DSH_HOME`，端口 3987，验证后已停止）：启动图含全部 9 个插件；`/dsh-extra-context/status`、`/dsh-chat-archive-manager/status`、`/dsh-default-workspace/status`、`/dsh-local-plugin-manager/status`（带各自客户端头）均 200。进度卡设置页/官方表单与设置菜单图标对齐的后续修正只重跑了单测与打包闸门，未再起隔离宿主或真机逐项点击复测；用户在真机截图中确认了设置页菜单渲染。
+
+**发布**：提交 `a14691c` 推送 main；9 个轻量 tag 推送后 9 个 Release to npm 工作流全部成功；逐包核对 registry 版本、`dist.attestations`（SLSA provenance）与 GitHub Release 均通过，本地与远端 tag 命名空间一致。版本：`dsh-extra-context@0.10.0`、`dsh-auto-load-history@0.9.0`、`dsh-sticky-user-bubble@0.10.0`、`dsh-chat-archive-manager@0.9.0`、`dsh-local-plugin-manager@0.10.0`、`dsh-default-workspace@0.8.0`、`dsh-workspace-running-indicator@0.5.0`、`dsh-im-progress-card@0.2.0`、`dsh-im-thread-sessions@0.2.0`。
 
 ## V9：本机 DSH 升级到 `0.4.0-rc.1` 与 7 个插件同线补验（2026-12-28）
 
@@ -263,20 +285,20 @@
 - **失效配置清理**：`dsh --profile web --dump-config` 在改动前只报一条 `patch: entry "dsh-mcp-workbench" not found`；已从 `~/.dsh/profiles/web/cordis.patch.yml` 删除顶层条目 `- id: dsh-mcp-workbench`（`disabled:false` + `config: enabled:true, servers:[]`）。其余 17 个顶层 id 都能在组合中找到；`dsh-default-tuner` 管理的条目在补丁里没有任何残留覆盖。`headless` profile 的补丁无失效条目；`desktop` profile 由 Electron 独占无法 `--dump-config`，只读核对其补丁的有效条目 `llm-pi-ai`；home patch 的 `rea-mcp` insert 仍在组合中。清理后 `--dump-config` 无 `patch: entry ... not found` 警告。
 - **未发布、未提交**。
 
-## 当前发布记录（截至 2026-12-28）
+## 当前发布记录（截至 2026-12-29）
 
 | 包 | 版本 | 发布线 |
 |---|---|---|
-| `dsh-auto-load-history` | `0.8.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
-| `dsh-chat-archive-manager` | `0.8.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
+| `dsh-auto-load-history` | `0.9.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与设置入口） |
+| `dsh-chat-archive-manager` | `0.9.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与摘要入口） |
 | `dsh-default-tuner` | `0.6.0` | **已弃用（2026-12-15）**：按用户决定停更，不再维护/发布；registry 停在 `0.6.0` |
-| `dsh-default-workspace` | `0.7.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
-| `dsh-extra-context` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
-| `dsh-im-progress-card` | `0.1.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 首发；同日 0.1.1 修正等待态显示） |
-| `dsh-im-thread-sessions` | `0.1.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 首发：按话题隔离 IM 会话） |
-| `dsh-local-plugin-manager` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁；依赖 dsh-atomic-write `~0.4.0-alpha.1`） |
-| `dsh-sticky-user-bubble` | `0.9.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
-| `dsh-workspace-running-indicator` | `0.4.1` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-28 同线补丁） |
+| `dsh-default-workspace` | `0.8.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与受管状态区块） |
+| `dsh-extra-context` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与摘要入口） |
+| `dsh-im-progress-card` | `0.2.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：Config schema、设置页与启用引导） |
+| `dsh-im-thread-sessions` | `0.2.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与启用引导） |
+| `dsh-local-plugin-manager` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页详情贡献；依赖 dsh-atomic-write `~0.4.0-alpha.1`） |
+| `dsh-sticky-user-bubble` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与设置入口） |
+| `dsh-workspace-running-indicator` | `0.5.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：通用设置行与插件页开关） |
 | `dsh-mcp-workbench` | `0.3.0` | **已弃用（2026-12-15）**：不再发布新版本；registry 停在旧线 `0.2.3` 版本，官方 `@deepseek-ai/dsh-client-ui-connectors` 已内置 MCP 管理 |
 | `dsh-mobile-compat` | `0.5.1` | **已弃用（2026-12-15）**：不再维护/发布；默认跳过更新与兼容性处理 |
 
