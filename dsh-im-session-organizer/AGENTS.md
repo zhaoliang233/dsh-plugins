@@ -30,7 +30,7 @@
 
 ## 安装与发布
 
-- npm 包名 `dsh-im-session-organizer` 于 2026-12-29 查询返回 E404，未被占用；尚未发布。首发按根 `AGENTS.md` 的 OIDC 流程：占位版本 `0.0.1` → 配 trusted publisher → 推 tag `dsh-im-session-organizer-v0.1.0`。
+- npm 包名 `dsh-im-session-organizer` 于 2026-12-29 查询返回 E404，未被占用；同日首发 `0.1.0`（占位版本 `0.0.1` 发布后配 `npm trust github dsh-im-session-organizer --file release.yml --repository zhaoliang233/dsh-plugins --allow-publish`，再推 tag `dsh-im-session-organizer-v0.1.0` 走 OIDC；registry 版本、SLSA provenance、GitHub Release 与 tag 命名空间四项核对通过）。
 - 本机开发：`./install.sh` 走 `link:` 挂载；`./uninstall.sh` 移除；装进 profile 后需重启 dsh web。
 - `install.sh`、`test/`、`AGENTS.md`、`scripts/` 不进 npm 包。
 

@@ -10,6 +10,7 @@
 
 | 轮次 | 版本 | 结论 |
 |---|---|---|
+| V11（2026-12-29，新插件首发） | `0.4.0-rc.1` / `>=0.4.0-alpha.1 <0.4.1` | 新增 `dsh-im-session-organizer@0.1.0`：IM 托管会话按 cwd 精确归入工作区，首条 IM 文字消息写兜底标题并调用当前标题模型首次命名一次；不建额外文件、不改 IM 消息来源，标题按 DSH 持久化校验写为合法 `user` 空引用。单测 23/23、`publish:check` 通过；占位 `0.0.1` → trusted publisher → 提交 `744b1e3` 与 tag `dsh-im-session-organizer-v0.1.0` → OIDC 发布；registry / SLSA provenance / GitHub Release / tag 命名空间核对通过 |
 | V10（2026-12-29，插件页迭代发布） | 保持 `0.4.0-rc.1` / `>=0.4.0-alpha.1 <0.4.1` | 9 个维护中插件按同线 minor 发布：插件页图标与本地化详情文档、插件页设置入口（bundle.settings / 详情徽标与信息区块）、清理旧 DOM 图标补丁、进度卡官方 SettingsForm + 独立设置页、运行指示器开关进入「设置 → 通用 → 常规」、IM 启用引导、设置菜单图标对齐修复。361 项单测、9 个 `publish:check` 全过；隔离 `0.4.0-rc.1` 宿主启动图含 9 个插件、4 个状态接口 200；提交 `a14691c`，9 个 Release 工作流成功，registry / SLSA provenance / GitHub Release / tag 命名空间逐包通过 |
 | V9（2026-12-28，同线例行） | `0.4.0-alpha.1 → 0.4.0-rc.1` | 本机全局 DSH 已升到 `0.4.0-rc.1`，真实 profile 的飞书与 IM 两个官方扩展同步到 rc.1。7 个维护中插件补验 rc.1（`verifiedVersions` 加入 rc.1 并保留 alpha.1）；`dsh-extra-context` 修复客户端 `timer → std:timer` 注入导致插件不激活的问题。332 项单测、7 个 `publish:check`、246 图标无漂移、3 个导航图标六项几何通过；隔离真实数据验证 7 个插件启动、状态接口、设置面板、额外上下文面板、LPM 启停、归档恢复/删除、自动加载、吸顶 docked/overlay 让位、默认工作区新建与运行指示器 ongoing，0 JS 异常（仅核心 `changes.summary` 一次 404）。用户已重启真实 3080 Host（新 PID 91117，13:19:59 启动）；只读复核通过：启动图 113 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled。同线补丁版本 `0.8.1/0.8.1/0.7.1/0.9.1/0.9.1/0.9.1/0.4.1` 已发布，7 个 Release 工作流成功，registry、SLSA provenance 与 GitHub Release 逐包通过 |
 | V8（2026-12-25，跨发布线） | `0.3.0-rc.3 → 0.4.0-alpha.1` | 本机全局 DSH 已升到 `0.4.0-alpha.1`（Node 24.22.3，nvm default 24.22.3）。7 个仍维护的本地插件整体换到 `>=0.4.0-alpha.1 <0.4.1`：受管工作区适配 environment v3 与 `updateEnvironment` 保护；归档管理适配 registry 缓存变化和 JSONL `reserveDeletion` 预留；运行指示器改用 `uiSession:sessionStatus`；LPM 依赖/锁升到 `0.4.0-alpha.1`。330+ 项单测及 `publish:check` 全绿、246 图标无漂移、3 个导航图标六项全过；隔离真实数据：7 个插件加载、状态/设置/新建通用会话/受管改名拦截/归档恢复与永久删除均通过。真实 profile 已由 0.4 移除退役 Ralph，并升级 feishu/im-bundle 到 `0.4.0-alpha.1`。**用户已重启真实 3080 Host（PID 86943）；只读复核通过：真实 workspace v3、im_sessions v2、启动图 111 条含 7 个本地插件、4 个状态接口 200 且 LPM 7/7 enabled**。跨线 minor 版本已提升并完成清理；9 个提交（截至发布提交 `f4e8531`）与 7 个版本标签已推送，7 个 OIDC 发布运行全部成功，registry 版本、SLSA provenance 与 GitHub Release 三项判据逐包通过 |
@@ -296,6 +297,7 @@
 | `dsh-extra-context` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与摘要入口） |
 | `dsh-im-progress-card` | `0.2.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：Config schema、设置页与启用引导） |
 | `dsh-im-thread-sessions` | `0.2.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与启用引导） |
+| `dsh-im-session-organizer` | `0.1.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 新建首发，只核对 `0.4.0-rc.1`） |
 | `dsh-local-plugin-manager` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页详情贡献；依赖 dsh-atomic-write `~0.4.0-alpha.1`） |
 | `dsh-sticky-user-bubble` | `0.10.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：插件页元数据与设置入口） |
 | `dsh-workspace-running-indicator` | `0.5.0` | `>=0.4.0-alpha.1 <0.4.1`（2026-12-29 同线 minor：通用设置行与插件页开关） |
