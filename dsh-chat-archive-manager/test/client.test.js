@@ -34,6 +34,7 @@ function pluginDefinition(options = {}) {
   const IconSearch = () => null
   const IconTrash = () => null
   const Modal = () => null
+  const Button = () => null
   /** 两套档位词同时存在时，插件必须挑 Regular（笔画 1.0，与壳层一致），不许挑这个。 */
   const RegularNotPreferred = () => null
   const plugin = definition.factory(id => {
@@ -71,8 +72,8 @@ function pluginDefinition(options = {}) {
         IconTriangleRightFillRegular: () => null,
         IconTriangleRightFillMedium: RegularNotPreferred
       }
-      if (iconNaming === 'both-tier-words') return { ...regularVsMedium, Modal }
-      return { ...(iconNaming === 'numeric' ? numeric : tierWord), Modal }
+      if (iconNaming === 'both-tier-words') return { ...regularVsMedium, Modal, Button }
+      return { ...(iconNaming === 'numeric' ? numeric : tierWord), Modal, Button }
     }
     throw new Error(`unexpected require: ${id}`)
   })
@@ -125,6 +126,7 @@ function context(workspaces, sessions, options = {}) {
     ctx: {
       workspaces,
       sessions,
+      get: options.get,
       slots,
       effect(factory) {
         const cleanup = factory()
@@ -747,7 +749,7 @@ test('undoes a batch by restoring each archived chat', async () => {
 // Rendered surface
 // ---------------------------------------------------------------------------
 
-test('registers the Settings section and archive nav icon marker with reversible styles', async () => {
+test('registers the Settings section, icon slot, and plugin-page summary with reversible styles', async () => {
   assert.equal(definition.id, 'dsh-chat-archive-manager')
   const workspaces = {
     list: store(() => ({ items: [], archivedSessionIds: [] })),
@@ -769,7 +771,7 @@ test('registers the Settings section and archive nav icon marker with reversible
     plugin.apply(harness.ctx)
     await settle()
 
-    // settings.section + settings.section.icon（0.2.2-alpha.3 起的官方图标槽）+ settings.action（旧壳层兜底）
+    // settings.section + settings.section.icon + plugins.bundle.settings（插件页摘要入口）
     assert.equal(harness.registrations.length, 3)
     const sectionRegistration = harness.registrations.find(entry => entry.options.name === 'settings.section')
     const sectionIconRegistration = harness.registrations.find(entry => entry.options.name === 'settings.section.icon')
@@ -778,7 +780,7 @@ test('registers the Settings section and archive nav icon marker with reversible
       id: 'archived-chats',
       order: 140
     })
-    const navIconRegistration = harness.registrations.find(entry => entry.options.name === 'settings.action')
+    const pluginSettingsRegistration = harness.registrations.find(entry => entry.options.name === 'plugins.bundle.settings')
     assert.deepEqual(sectionRegistration.options, {
       name: 'settings.section',
       id: 'archived-chats',
@@ -786,16 +788,14 @@ test('registers the Settings section and archive nav icon marker with reversible
       order: 140,
       label: '归档管理'
     })
-    assert.deepEqual(navIconRegistration.options, {
-      name: 'settings.action',
-      id: 'dsh-chat-archive-manager.nav-icon',
-      order: 140
-    })
+    assert.equal(pluginSettingsRegistration.options.id, 'dsh-chat-archive-manager/plugin-settings')
+    assert.equal(typeof pluginSettingsRegistration.options.inject, 'function')
+    assert.equal(typeof pluginSettingsRegistration.component, 'function')
     assert.equal(fixture.styles.length, 1)
     // Untagged sheets are claimed by whichever bundle materializes next, and HMR removes
     // style[data-plugin=<id>]: the sheet must declare this plugin as its owner.
     assert.equal(fixture.styles[0].dataset.plugin ?? fixture.styles[0].getAttribute?.('data-plugin'), 'dsh-chat-archive-manager')
-    assert.equal(fixture.styles[0].textContent.includes('[data-dac-archive-nav]::before'), true)
+    assert.equal(fixture.styles[0].textContent.includes('.dac-plugin-settings{display:flex'), true)
     assert.equal(fixture.styles[0].textContent.includes('.dac-section-heading{display:flex;align-items:baseline;gap:8px;'), true)
     // The batch dialog is portaled to document.body, so the glyph variables must
     // live on the control itself rather than on an ancestor it cannot inherit.
@@ -858,10 +858,11 @@ test('resolves official icons across both DSH naming schemes and degrades withou
     try {
       plugin.apply(harness.ctx)
       await settle()
-      const navIcon = harness.registrations.find(entry => entry.options.name === 'settings.action')
-      assert.equal(navIcon.component().children[0].type, types.IconArchive, iconNaming)
+      const navIcon = harness.registrations.find(entry => entry.options.name === 'settings.section.icon')
+      // 必须直接返回图标元素（不能再包 span）：壳层 .navIcon 是 flex 容器，外包 span 会让图标与文字错位。
+      assert.equal(navIcon.component({ size: 16 }).type, types.IconArchive, iconNaming)
       if (iconNaming === 'both-tier-words') {
-        assert.notEqual(navIcon.component().children[0].type, types.RegularNotPreferred, '同几何两档并存时必须挑 Regular')
+        assert.notEqual(navIcon.component({ size: 16 }).type, types.RegularNotPreferred, '同几何两档并存时必须挑 Regular')
       }
     } finally {
       harness.cleanup()
@@ -897,10 +898,43 @@ test('resolves official icons across both DSH naming schemes and degrades withou
   try {
     bare.apply(harness.ctx)
     await settle()
-    const navIcon = harness.registrations.find(entry => entry.options.name === 'settings.action')
-    const template = navIcon.component()
-    assert.equal(typeof template.children[0].type, 'function')
-    assert.equal(template.children[0].type(), null)
+    const navIcon = harness.registrations.find(entry => entry.options.name === 'settings.section.icon')
+    const template = navIcon.component({ size: 16 })
+    assert.equal(typeof template.type, 'function')
+    assert.equal(template.type(), null)
+  } finally {
+    harness.cleanup()
+    globalThis.fetch = previousFetch
+    if (previousDocument === undefined) delete globalThis.document
+    else globalThis.document = previousDocument
+  }
+})
+
+test('插件页设置摘要只在本插件的组合包页渲染，并在有 settingsNavigation 时给出跳转', async () => {
+  const workspaces = { list: store(() => ({ items: [], archivedSessionIds: [] })), async refresh() {} }
+  const sessions = { list: store(() => ({ ids: [], byId: {} })), async refresh() {} }
+  let opened
+  const navigation = { open: (args) => { opened = args } }
+  const harness = context(workspaces, sessions, { get: name => name === 'settingsNavigation' ? navigation : undefined })
+  const previousDocument = globalThis.document
+  const previousFetch = globalThis.fetch
+  globalThis.document = createStyleDocument().document
+  globalThis.fetch = async () => statusResponse()
+  try {
+    const { plugin } = pluginDefinition()
+    plugin.apply(harness.ctx)
+    await settle()
+    const entry = harness.registrations.find(item => item.options.name === 'plugins.bundle.settings')
+    const face = entry.options.inject()
+    assert.equal(entry.component({ subject: { kind: 'bundle', pkg: { name: 'other' } }, ...face }), null)
+    assert.equal(entry.component({ subject: { kind: 'item', id: 'x' }, ...face }), null)
+    const tree = entry.component({ subject: { kind: 'bundle', pkg: { name: 'dsh-chat-archive-manager' } }, ...face })
+    assert.equal(tree.props['data-dsh-chat-archive-manager-settings'], '')
+    const collect = (node) => node && typeof node === 'object' ? [node, ...(Array.isArray(node.children) ? node.children.flatMap(collect) : [])] : []
+    const button = collect(tree).find(node => node.type?.name === 'Button')
+    assert.notEqual(button, undefined, '有 settingsNavigation 时必须渲染跳转按钮')
+    button.props.onClick()
+    assert.deepEqual(opened, { section: 'archived-chats' })
   } finally {
     harness.cleanup()
     globalThis.fetch = previousFetch

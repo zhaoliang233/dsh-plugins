@@ -2,6 +2,14 @@
 
 本文件记录本项目的所有重要变更。
 
+## [0.8.0] - 2026-12-29
+
+### 新增
+
+- 插件页元数据：`icon.svg`、`meta.detail` 与中英 `docs/DETAIL*.md`。
+- 插件页「设置」标签显示受管工作区状态与目录（`plugins.bundle.settings`，复用现有状态接口）。
+- `dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。
+
 ## [0.7.1] - 2026-12-28
 
 ### 变更

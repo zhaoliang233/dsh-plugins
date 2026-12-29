@@ -40,7 +40,7 @@ test('插件身份与发布面', () => {
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
   assert.deepEqual(manifest.dsh.client, {
     platform: 'web',
-    inject: ['@deepseek-ai/dsh-client-ui-settings']
+    inject: ['@deepseek-ai/dsh-client-ui-settings', '@deepseek-ai/dsh-client-ui-plugin-manager']
   })
   assert.deepEqual(manifest.dshCompatibility, {
     policy: 'compatible-release-line',
@@ -131,8 +131,9 @@ test('客户端 bundle 结构与宿主路由契约一致', () => {
   assert.equal(clientBundle.includes('ctx.configForms.get(SETTINGS_ENTRY)'), true)
   assert.equal(clientBundle.includes('ctx.settingsScope'), false, '不得再引用已删除的 settingsScope 服务')
   assert.equal(clientBundle.includes("ctx.slots.inject('settings.section'"), true)
-  // 导航图标补丁的挂载点：壳层只给 4 个官方 id 配图标，缺了它这一行会一直显示齿轮
-  assert.equal(clientBundle.includes("ctx.slots.inject('settings.action'"), true)
+  // 插件页设置入口：0.4.0 线内图标走 settings.section.icon，摘要入口走 plugins.bundle.settings
+  assert.equal(clientBundle.includes("ctx.slots.inject('plugins.bundle.settings'"), true)
+  assert.equal(clientBundle.includes("ctx.slots.inject('settings.action'"), false, '不得再注册导航图标 DOM 补丁的挂载点')
   assert.equal(clientBundle.includes('IconContextInjectionOutline16'), true)
   assert.equal(clientBundle.includes('React.createElement'), true)
   // 不得出现 JSX / TS / import 语法：bundle 是纯 CJS 惰性模型。

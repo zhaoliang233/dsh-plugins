@@ -37,7 +37,7 @@ test('declares one compatible-release-line dual Host and Settings-section bundle
   // bundle 依赖随之从官方插件分区包换成它。
   assert.deepEqual(manifest.dsh.client, {
     platform: 'web',
-    inject: ['@deepseek-ai/dsh-client-ui-settings-general']
+    inject: ['@deepseek-ai/dsh-client-ui-settings-general', '@deepseek-ai/dsh-client-ui-plugin-manager']
   })
   assert.deepEqual(manifest.dshCompatibility, {
     policy: 'compatible-release-line',

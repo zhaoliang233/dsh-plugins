@@ -22,7 +22,8 @@ test('declares a publishable dual Host and browser bundle', () => {
     inject: [
       '@deepseek-ai/dsh-api-session-controller',
       '@deepseek-ai/dsh-api-workspace-controller',
-      '@deepseek-ai/dsh-client-ui-settings-general'
+      '@deepseek-ai/dsh-client-ui-settings-general',
+      '@deepseek-ai/dsh-client-ui-plugin-manager'
     ]
   })
   assert.deepEqual(manifest.dshCompatibility, {

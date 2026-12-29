@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Extra context",
+    "description": "Appends extra instructions and context to every conversation, subagent, and workflow sub-step. Manage multiple entries with ordering, toggles, and live preview in Settings; changes apply immediately and survive conversation compaction.",
+    "detail": "docs/DETAIL.md"
+  }
+}

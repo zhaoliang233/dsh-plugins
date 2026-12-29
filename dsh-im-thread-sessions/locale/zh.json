@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "IM 话题独立会话",
+    "description": "把飞书等 IM 的话题线程消息路由为按话题隔离的独立 DSH 托管会话，同一机器人在不同话题里的对话互不串上下文。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

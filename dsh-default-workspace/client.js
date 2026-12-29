@@ -214,6 +214,38 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** 插件页「设置」标签里的受管工作区状态：只在本插件详情渲染。 */
+    function GeneralWorkspacePluginSettings(props) {
+      const subject = props?.subject
+      const [status, setStatus] = React.useState({ kind: 'loading' })
+      React.useEffect(() => {
+        let cancelled = false
+        if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return undefined
+        if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PLUGIN_NAME) return undefined
+        Promise.resolve().then(() => props.loadManagedStatus()).then((value) => {
+          if (cancelled) return
+          setStatus({ kind: 'ready', path: value.path })
+        }, () => {
+          if (!cancelled) setStatus({ kind: 'failed' })
+        })
+        return () => { cancelled = true }
+      }, [subject])
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PLUGIN_NAME) return null
+      return React.createElement(
+        'div',
+        { className: 'dgw-plugin-settings', 'data-dsh-default-workspace-settings': '' },
+        React.createElement('div', { className: 'dgw-plugin-settings-title' }, '受管工作区'),
+        React.createElement('p', { className: 'dgw-plugin-settings-desc' },
+          '「通用会话」固定在工作区列表首位，不可改名、删除或排序；侧边栏底部的「新建通用会话」直接打开其中的空白会话。'),
+        status.kind === 'loading'
+          ? React.createElement('p', { className: 'dgw-plugin-settings-desc' }, '正在读取受管工作区状态…')
+          : status.kind === 'failed'
+            ? React.createElement('p', { className: 'dgw-plugin-settings-desc' }, '受管工作区状态读取失败；受管保护仍在运行。')
+            : React.createElement('span', { className: 'dgw-plugin-settings-path', title: status.path }, '目录：' + status.path)
+      )
+    }
+
     function apply(ctx) {
       const uiWorkspace = ctx.uiWorkspace
       const workspaces = ctx.workspaces
@@ -383,6 +415,12 @@ window.__ModuleLoader__.load({
         label: ACTION_LABEL,
         inject: () => ({ onStart: startManagedSession })
       }, GeneralWorkspaceAction))
+      ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+        name: 'plugins.bundle.settings',
+        id: 'dsh-default-workspace/plugin-settings',
+        order: 20,
+        inject: () => ({ loadManagedStatus: loadStatus })
+      }, GeneralWorkspacePluginSettings))
 
       void loadStatus().catch((error) => {
         if (!disposed) console.warn(`${PLUGIN_NAME} status unavailable:`, error)

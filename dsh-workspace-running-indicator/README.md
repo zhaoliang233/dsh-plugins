@@ -52,7 +52,9 @@ dsh plugin --profile web add dsh-workspace-running-indicator@<版本>
 
 ## 使用方法
 
-装完即生效，没有设置项。展开工作区看具体是哪条会话，收起看行尾有没有转圈。
+装完即生效。展开工作区看具体是哪条会话，收起看行尾有没有转圈。
+
+可在「设置 → 通用 → 常规 → 工作区运行指示」里关闭（默认开启），插件页「插件 → 已安装 → 工作区运行指示 → 设置」标签里也有同一个开关。偏好保存在当前浏览器（`localStorage` 键 `dsh-workspace-running-indicator.enabled`）。
 
 ## 注意事项
 

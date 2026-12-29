@@ -19,7 +19,13 @@ test('declares a publishable Web client bundle', () => {
   assert.equal(manifest.exports['./client'], './client.js')
   assert.equal(manifest.exports['./cordis.patch.yml'], './cordis.patch.yml')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-  assert.deepEqual(manifest.dsh.client, { platform: 'web' })
+  assert.deepEqual(manifest.dsh.client, {
+    platform: 'web',
+    inject: [
+      '@deepseek-ai/dsh-client-ui-plugin-manager',
+      '@deepseek-ai/dsh-client-ui-settings-general'
+    ]
+  })
   assert.deepEqual(manifest.dshCompatibility, {
     policy: 'compatible-release-line',
     package: '@deepseek-ai/dsh',

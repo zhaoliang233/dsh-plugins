@@ -7,6 +7,7 @@
 1. 在会话作用域 list slot `conversation.session.header.actions` 里放一个渲染 `null` 的驱动组件，从 slot props 拿到当前显示的 `sessionId`；
 2. 订阅该会话的生命周期快照，用公开的 `SessionFace.loadThrough(seq)`（回退 `SessionFace.loadOlder()`）分批把整段历史拉完，并在每批落地后锚定住读者的阅读位置；
 3. 在 `settings.general.item` 注册一行偏好（标题 + 说明 + 官方 `Switch` 开关）。
+4. 在 `plugins.bundle.settings`（插件页组合包「设置」标签）注册同一个偏好开关，`subject.kind === 'bundle' && subject.pkg.name === 'dsh-auto-load-history'` 时才渲染；与通用行共享同一个 preference store 与 `localStorage` 键，不新增第二份状态。
 
 不替换核心会话视图、消息 renderer、Slot occupant，也不改 DSH 源码。
 
@@ -41,6 +42,7 @@ slot 是**契约内**的公开路径；读 `uiWorkspace.selection`（persistent 
 | `ctx.sessions.binding(id).session` / `.eventSource` | 同包 `lib/types/client/sessions/service.d.ts:76-83`（`sessionId`/`session`/`eventSource`） | 会话面 + 事件窗口（只读窗口头 seq 作为进度信号）；id 由 slot 给出 |
 | `ctx.slots.inject(name, register)` 等待声明 | `dsh-client-ui-slots` 的声明表 | 注册两类落点；`dsh.client.inject` 因此必列 conversation 与 settings-general 两个包 |
 | `settings.general.item`（list / root，需 `id`） | `dsh-client-ui-settings-general` 的 `settings.section` entry 声明（`client.js:1177`，`{ kind: 'list', scope: 'root' }`） | 偏好行落点 |
+| `plugins.bundle.settings`（list / root，需 `id`） | `dsh-client-ui-plugin-manager` 的页面 `main` 声明，owner props `{ subject }` | 插件页设置开关 |
 | Slot `inject` face 非 `hooks`/`keyedHooks` 键原样透传 | `dsh-client-ui-renderer/lib/client.js:424` `bindInjectSources` | 直接传 `getEnabled/subscribeEnabled/setEnabled` 与 `attach/detach`，不引入 `dsh-client-store` |
 | `locale: '<ns>'` 提供 `t` | 同文件 `:724` | 行文案 zh/en |
 | `[data-conversation-scroll]` | 会话 shell 的 scrollport（`dsh-client-ui-conversation/lib/client.js:16338`，0.1.7 时是 `:16261`；容器样式 `overflow-y: auto`） | 只用于“读者是否在底部”的判断（取不到时的 fail open 行为见「已知限制」） |
@@ -50,6 +52,8 @@ slot 是**契约内**的公开路径；读 `uiWorkspace.selection`（persistent 
 **`0.2.2-rc.1`（2026-11-05，同线例行）**：`dsh-api-session-controller` 只有两处内部改动（`walkJsonValue` 重写、控制帧由单键改成 `frame.changes` 批量），`loadThrough`/`loadOlder`/`hasMore`/`loadingOlder`/`prependWindow` 符号计数与 alpha.2 完全相同；`dsh-client-ui-conversation` 的 `conversation.session.header.actions` 与 `[data-conversation-scroll]` 未变。隔离宿主实测启动图含本包、0 控制台报错。未覆盖：真机长会话补齐（需要真实模型会话）。
 
 **`0.2.2-rc.2`（2026-11-12）**：`dsh-api-session-controller` 新增 `loadOlder({ deferConsumption })` / `consumeOlder()` / `SessionSnapshot.historyLoadStatus`（以及 `historyWasPartial`）；`loadThrough`/`hasMore`/`prependWindow` 仍在。本插件改为「取页与提交分离」的 rc.2 路径，旧版本走原路径（能力探测，不看版本号）。单测 40/40（新增 2 条延迟分页用例 + 状态机判定）。**未覆盖**：真机长会话的帧间隔与锚点实测（需要真实长会话；rc.2 路径的首次实测数据留到日常使用或下一轮 GUI 验收补）。
+
+**`2026-12-29` 插件页迭代（未发布）**：新增 `icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`；新增 `plugins.bundle.settings` 入口复用同一个开关与偏好存储；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。单测 41/41、`publish:check` 通过。
 
 **`0.4.0-rc.1`（2026-12-28，同线例行）**：兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，逐版本补验 `0.4.0-rc.1`。目标 `dsh-api-session-controller` 的改动集中在 `session/search` → `searchStream` 与搜索排序，逐源对比 `session.ts` 仅改类型导入，分页相关的 `loadOlder({ deferConsumption })`/`consumeOlder()`/`loadThrough()`/`historyLoadStatus`/`hasMore` 仍在；`conversation.session.header.actions`、`settings.general.item`、`[data-conversation-scroll]` 与 `data-chat-anchor-key` 仍在。业务代码未改，只更新清单与文档。单测 40/40、`publish:check` 通过；隔离 rc.1 宿主打开「将 dsh-default-tuner 标记弃用并清理配置」长会话，`[data-chat-flow]` 133 行且「加载更早」消失，0 JS 异常（仅有核心 `changes.summary` 一次 404）。**未覆盖**：四档视口下加载中途滚动的帧间隔与锚点微基准。
 
@@ -87,7 +91,7 @@ slot 是**契约内**的公开路径；读 `uiWorkspace.selection`（persistent 
 
 ## 偏好存储
 
-`localStorage['dsh-auto-load-history.enabled']`，默认 `true`；`typeof localStorage` 守卫 + 读写 try/catch（拒绝/配额都不影响内存值）。选 localStorage 而非 settings namespace：这是**浏览器端阅读习惯**，DSH 自己的客户端偏好（会话草稿、transcript 宽度）也用 localStorage；同时避免依赖 `@deepseek-ai/schemastery`（Host 半体在 profile 里解析不到该包）以及跨插件读 `ui-chat` 私有命名空间。`storage` 事件让多标签页保持一致。
+`localStorage['dsh-auto-load-history.enabled']`，默认 `true`；`typeof localStorage` 守卫 + 读写 try/catch（拒绝/配额都不影响内存值）。设置页通用行与插件页设置标签的开关是同一份偏好。选 localStorage 而非 settings namespace：这是**浏览器端阅读习惯**，DSH 自己的客户端偏好（会话草稿、transcript 宽度）也用 localStorage；同时避免依赖 `@deepseek-ai/schemastery`（Host 半体在 profile 里解析不到该包）以及跨插件读 `ui-chat` 私有命名空间。`storage` 事件让多标签页保持一致。
 
 ## 样式与设置行
 

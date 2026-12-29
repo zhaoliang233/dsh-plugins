@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Archive manager",
+    "description": "Browse archived chats grouped by workspace in Settings, with search, sorting, single-chat restore, batch archive with undo, and permanent deletion that requires confirmation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

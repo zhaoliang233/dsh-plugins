@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Local plugin manager",
+    "description": "A Plugin development section in Settings that lists local source plugins linked into the current web profile, shows their source paths and loader rows, and lets you enable, disable, or remove them.",
+    "detail": "docs/DETAIL.md"
+  }
+}

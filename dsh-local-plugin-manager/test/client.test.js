@@ -104,7 +104,7 @@ function instantiate(options = {}) {
     },
     slots: {
       inject(name, factory) {
-        assert.equal(['settings.section', 'settings.section.icon', 'settings.action'].includes(name), true, `unexpected slot: ${name}`)
+        assert.equal(['settings.section', 'settings.section.icon', 'plugins.detail.badge', 'plugins.detail.section'].includes(name), true, `unexpected slot: ${name}`)
         // 官方图标槽只在壳层声明时才会注入；测试里模拟 rc.2 壳层：让它注入，
         // 从而验证双路径注册（icon 槽 + settings.action 兜底）都在。
 
@@ -185,8 +185,8 @@ test('registers a 插件开发 settings section with reversible current-theme st
   withDocument({
     body(harness, fixture) {
       assert.deepEqual(harness.plugin.inject, ['slots'])
-      // settings.section + settings.section.icon（0.2.2-alpha.3 起）+ settings.action（旧壳层兜底）
-      assert.equal(harness.registrations.length, 3)
+      // settings.section + settings.section.icon + 插件页详情 badge/section
+      assert.equal(harness.registrations.length, 4)
       // 开发者面板是设置面板菜单里的独立分区，**不是**官方「插件」分区里的第三个 tab：
       // 共用官方插件管理入口会被当成官方功能的第二部分，与"面向插件开发者"的定位冲突。
       assert.equal(source.includes('settings.plugins.tab'), false)
@@ -202,11 +202,18 @@ test('registers a 插件开发 settings section with reversible current-theme st
         id: 'plugin-dev',
         order: 110
       })
-      // 导航图标补丁的挂载点，与分区同档 order，排到 DSH 自带项之后。
+      // 必须直接返回图标元素（不能再包 span）：壳层 .navIcon 是 flex 容器，外包 span 会让图标与文字错位。
+      assert.equal(harness.registrations[1].component({ size: 16 }).type, harness.types.IconCodeOutline16)
+      // 插件页详情贡献：本地源码标签与信息区块。
       assert.deepEqual(harness.registrations[2].options, {
-        name: 'settings.action',
-        id: 'dsh-local-plugin-manager-nav-icon',
-        order: 110
+        name: 'plugins.detail.badge',
+        id: 'dsh-local-plugin-manager/badge',
+        order: 30
+      })
+      assert.deepEqual(harness.registrations[3].options, {
+        name: 'plugins.detail.section',
+        id: 'dsh-local-plugin-manager/section',
+        order: 30
       })
       const style = styleFor(fixture)
       assert.ok(style)
@@ -485,105 +492,23 @@ test('renders the loader row ids only when they add information', () => {
   })
 })
 
-/** 假文档：只需要 nav button 列表、body 与 defaultView（MutationObserver 缺省即不装观察器）。 */
-function createNavDocument(labels) {
-  const buttons = labels.map((label) => ({
-    textContent: label,
-    dataset: {},
-    style: {
-      values: {},
-      setProperty(name, value) { this.values[name] = value },
-      removeProperty(name) { delete this.values[name] }
-    }
-  }))
-  return {
-    buttons,
-    querySelectorAll(selector) {
-      assert.equal(selector, 'nav button')
-      return buttons
-    }
-  }
-}
-
-test('masks the settings nav row with the plugin icon and reverts it on dispose', () => {
+test('插件页详情贡献：只对 link: 组合包匹配，非组合包 subject 返回空', () => {
   withDocument({
     body(harness) {
       const internals = harness.plugin.__internals
-      const document = createNavDocument(['通用', '插件', '插件开发', '关于'])
-      const source = '<svg viewBox="0 0 16 16"><path d="M0 0"/></svg>'
-
-      const dispose = internals.patchSettingsNavIcon(document, source, '插件开发')
-      const target = document.buttons[2]
-      assert.equal(target.dataset.dlpmNavIcon, '')
-      assert.equal(target.dataset.dlpmNavIconReferences, '1')
-      assert.equal(target.style.values['--dlpm-nav-icon-mask'].startsWith('url("data:image/svg+xml,'), true)
-      // 同名的其它两行不能被顺手改掉。
-      for (const button of [document.buttons[0], document.buttons[1], document.buttons[3]]) {
-        assert.deepEqual(button.dataset, {})
-        assert.deepEqual(button.style.values, {})
-      }
-
-      // 二次挂载（设置面板重开、HMR）只加引用计数，不重复写入。
-      const disposeAgain = internals.patchSettingsNavIcon(document, source, '插件开发')
-      assert.equal(target.dataset.dlpmNavIconReferences, '2')
-      disposeAgain()
-      assert.equal(target.dataset.dlpmNavIconReferences, '1')
-      assert.equal(target.dataset.dlpmNavIcon, '', '还有一份引用时标记必须留着')
-
-      dispose()
-      assert.deepEqual(target.dataset, {}, '最后一份引用释放后按钮必须完整还原成齿轮')
-      assert.deepEqual(target.style.values, {})
-
-      // 结构不满足时静默空操作：最差是继续显示齿轮，绝不抛错。
-      assert.equal(typeof internals.patchSettingsNavIcon(null, source, '插件开发'), 'function')
-      assert.equal(typeof internals.patchSettingsNavIcon(document, '', '插件开发'), 'function')
-      assert.equal(typeof internals.patchSettingsNavIcon(document, source, ''), 'function')
-      assert.equal(internals.navIconMaskSource(source),
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 0"/></svg>',
-        'data: URI 里的 svg 缺 xmlns 时不会渲染，必须补上')
-      const namespaced = '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
-      assert.equal(internals.navIconMaskSource(namespaced), namespaced, '已经有 xmlns 时不得重复插入')
-      assert.equal(internals.navIconMaskSource(undefined), '')
-    }
-  })
-})
-
-test('resolves a sprite icon into a self-contained nav mask', () => {
-  // 0.2.2 起图标是 sprite 壳（outerHTML 只有 <use>）；mask 必须从 ICON_SYMBOLS
-  // 还原成带 path 的自包含 SVG，否则图标整块空白。
-  withDocument({
-    body(harness) {
-      const { navIconSymbolSource } = harness.plugin.__internals
-      const symbol = 'dsw-icon-code-outline-medium'
-      const svg = {
-        outerHTML: `<svg data-icon="${symbol}"><use href="#${symbol}"></use></svg>`,
-        getAttribute(name) { return name === 'data-icon' ? symbol : null },
-        querySelector() { return null }
-      }
-      const source = navIconSymbolSource(svg)
-      assert.equal(source.includes('<path'), true)
-      assert.equal(source.includes('<use'), false)
-    }
-  })
-})
-
-test('reads the nav icon template only when it really carries an svg', () => {
-  withDocument({
-    body(harness) {
-      const internals = harness.plugin.__internals
-      const document = createNavDocument(['插件开发'])
-      const template = { querySelector: () => ({ outerHTML: '<svg><path d="M0 0"/></svg>' }) }
-      const dispose = internals.installNavIconPatch(template, document)
-      assert.equal(document.buttons[0].dataset.dlpmNavIcon, '')
-      dispose()
-      assert.equal(document.buttons[0].dataset.dlpmNavIcon, undefined)
-
-      // 图标被构建裁剪掉时会拿到空模板：补丁必须退化成空操作，而不是抛错。
-      const empty = { querySelector: () => null }
-      assert.equal(typeof internals.installNavIconPatch(empty, document), 'function')
-      assert.equal(typeof internals.installNavIconPatch(null, document), 'function')
-      assert.equal(typeof internals.installNavIconPatch({ querySelector: () => ({ outerHTML: '' }) }, document), 'function')
-      assert.equal(document.buttons[0].dataset.dlpmNavIcon, undefined)
+      const status = { available: true, plugins: DEMO_PLUGINS }
+      assert.equal(internals.subjectPackageName({ kind: 'bundle', pkg: { name: 'dsh-demo-local' } }), 'dsh-demo-local')
+      assert.equal(internals.subjectPackageName({ kind: 'row', pkg: { name: 'dsh-demo-local' }, row: { rowId: 'x' } }), 'dsh-demo-local')
+      assert.equal(internals.subjectPackageName({ kind: 'item', id: 'x' }), undefined)
+      assert.equal(internals.subjectPackageName(null), undefined)
+      assert.equal(internals.findLinkedPlugin(status, { kind: 'bundle', pkg: { name: 'dsh-demo-local' } }).name, 'dsh-demo-local')
+      assert.equal(internals.findLinkedPlugin(status, { kind: 'bundle', pkg: { name: 'registry-plugin' } }), null)
+      assert.equal(internals.findLinkedPlugin(status, { kind: 'item', id: 'x' }), null)
+      assert.equal(internals.findLinkedPlugin({ available: false, plugins: DEMO_PLUGINS }, { kind: 'bundle', pkg: { name: 'dsh-demo-local' } }), null)
+      // 没有已加载数据时两个详情组件都不渲染（等状态到了再显示）
+      assert.equal(internals.LinkedPluginBadge({ subject: { kind: 'bundle', pkg: { name: 'dsh-demo-local' } } }), null)
+      assert.equal(internals.LinkedPluginSection({ subject: { kind: 'bundle', pkg: { name: 'dsh-demo-local' } } }), null)
+      assert.equal(typeof internals.linkedPluginFact('源码路径', '/tmp/dsh-demo'), 'object')
     }
   })
 })

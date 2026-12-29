@@ -17,12 +17,17 @@ const parsed = JSON.parse(output)
 const [pack] = Array.isArray(parsed) ? parsed : Object.values(parsed)
 const actualFiles = pack.files.map((entry) => entry.path).sort()
 const expectedFiles = [
+  'docs/DETAIL.md',
+  'docs/DETAIL.zh.md',
+  'icon.svg',
   'CHANGELOG.md',
   'LICENSE',
   'README.md',
   'client.js',
   'cordis.patch.yml',
   'lib/index.js',
+  'locale/en.json',
+  'locale/zh.json',
   'package.json'
 ].sort()
 

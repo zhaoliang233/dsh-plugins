@@ -36,7 +36,8 @@ test('declares a publishable Web client bundle', () => {
       '@deepseek-ai/dsh-api-session-controller',
       '@deepseek-ai/dsh-client-locale',
       '@deepseek-ai/dsh-client-ui-conversation',
-      '@deepseek-ai/dsh-client-ui-settings-general'
+      '@deepseek-ai/dsh-client-ui-settings-general',
+      '@deepseek-ai/dsh-client-ui-plugin-manager'
     ]
   })
   assert.deepEqual(manifest.dshCompatibility, {

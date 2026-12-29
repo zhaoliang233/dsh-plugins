@@ -3,6 +3,8 @@
 > 面向在本工作区继续开发/排查的 agent；用户文档见 `README.md`。
 > 目标 DSH `0.4.0-rc.1`，兼容线 `>=0.4.0-alpha.1 <0.4.1`，已逐版本核对 `0.4.0-alpha.1` 与 `0.4.0-rc.1`（见 `lib/index.js` 的 `VERIFIED_DSH_VERSIONS`）。
 
+**`2026-12-29` 插件页迭代（未发布）**：新增插件页元数据（`icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`）；新增 `plugins.bundle.settings` 摘要入口（可选 `settingsNavigation`）；删除 0.4.0 线内已无用的设置导航 DOM 图标补丁与 `settings.action` 注册；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。单测 76/76、`publish:check` 通过（未做真机 GUI 复测）。
+
 ## 逐版本核对记录
 
 **`0.4.0-rc.1`（2026-12-28，同线例行，客户端适配）**：兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，逐版本补验 `0.4.0-rc.1`。rc.1 将 `timer` 服务键迁到 `std:timer`，旧 `inject: ['slots','configForms','timer']` 会让整个客户端插件不激活；已把 `timer` 从硬依赖移除，写入重试改为经 `ctx.get('std:timer') ?? ctx.get('timer')`（以及 `ctx.std.timer`/`ctx.timer` 兜底）可选读取，兼容 alpha.1 与 rc.1，服务缺失时仍直接写入，并新增 1 条服务键回归测试。其余契约：`dsh-system-prompt` 规范化后相同；`dsh-settings` 仅引号格式变化；`dsh-client-ui-settings-general` 只新增 `settingsNavigation` 与卸载清理（slot 顺序未变）；`dsh-llm` 的 `llm/stream` waterfall 与 `dsh-compaction-basic` 的 `purpose:'compaction'` 请求路径仍在（摘要默认阈值/输出预算有调整，不影响追加消息）。单测 82/82、`publish:check` 通过；隔离 rc.1 `/status` 200（`writable:true`），启动图含本包，设置导航出现「额外上下文」与官方槽图标，面板渲染 5 条规则、预览与总开关，通用设置含「会话历史」「吸顶用户气泡」，0 控制台报错。**未覆盖**：压缩摘要补充指令的真实模型路由 A/B（同源静态核对与单测）。
@@ -42,8 +44,8 @@
 | 宿主侧 schema 必须是真正的 schemastery 对象 | 同上（`z<T>` + `toJSON` 序列化方言） |
 | 客户端 `ctx.configForms.get(<条目 id>)` 返回 `{getSnapshot, subscribe, mutate, set, unset}`（写入带 revision 栅栏与排队）；`settingsScope` 服务在 0.1.7 已被删除 | `dsh-client-ui-settings/lib/client.js`①`configForms` 服务、`lib/types/client/config-form-types.d.ts` |
 | `settings.section` 是 list slot，注册需要 `id`（+ 可选 `order`/`label`） | 实时 Slot 树查询 |
-| **设置页导航图标**：`settings.section` 本身仍没有 `icon` 选项；0.2.2-alpha.3 起壳层另提供 `settings.section.icon`（list/root/inline），并把 fallback 图标包进 `span.navIcon[aria-hidden=true]`。**0.2.2-rc.2 起改为双路径**：优先注册官方 `settings.section.icon`（id 与分区 id 相同），DOM 补丁只在旧壳层（无该槽）兜底；补丁的每轮 `mark()` 检测 `[data-slot="settings.section.icon"]`，官方槽接管后自动撤销，避免两个图标 | `dsh-client-ui-settings-general/lib/client.js` 的 `SettingsPanel`/`navIcon`（0.2.2-alpha.3 已核对） |
-| `settings.action` 与 `settings.section` 同属 `sidebar.settings` 的 children 表（同时声明），随设置面板挂载/卸载 | 同上 `register({ name: 'sidebar.settings', children: {...} })` |
+| **设置页导航图标**：0.4.0 线整条都有 `settings.section.icon`（list/root/inline），注册与分区同 id 的图标组件即可；旧的 DOM 补丁与 `settings.action` 挂载点已在本轮迭代中删除 | `dsh-client-ui-settings-general/lib/client.js` 的 `SettingsPanel`/`navIcon`（0.4.0-alpha.1 与 rc.1 已核对） |
+| **插件页设置入口**：`settings.section` 会被插件页按注册包名自动认领到组件行详情（行 moduleName === 包名、且该行没有 `plugins.row.config`）；`plugins.bundle.settings` 列表条目在组合包「设置」标签追加摘要区块，owner props 为 `{ subject }` | `dsh-client-ui-plugin-manager` 的 `PluginManagerPage.tsx`（`sectionsOf`/`bundleSections`）与 `slot-contract.ts` |
 | `agent.inject(UserMessage)` 是官方「补模型可见上下文」通道，空闲时不唤醒 driver | `dsh-agent/lib/types/runtime-types.d.ts`；`dsh-user-approval`、`dsh-cordis-host-runner` 同款用法 |
 | **开关一律用壳层自己的 `Switch`**：`Switch({ checked, onChange, label, disabled, title, className })` → `<button role="switch" aria-checked>`（36×20、开启态 `--dsw-alias-brand-primary` 轨道、视觉由 `aria-checked` 驱动、`disabled` 时 `opacity:.5`）；它在 primitives 静态 seed 里，`require('@deepseek-ai/dsh-client-ui-primitives').Switch` 直接可用 | `dsh-client-ui-primitives/lib/types/Switch.d.ts`、`lib/Switch.module.css`、`lib/index.js:1786`（0.1.6-alpha.2 实测） |
 | `PromptSection.interpolate: false` 让 `renderPrompt()` 原样取 `section.text`，不做 `{{variable}}` 插值 | `dsh-system-prompt/lib/index.js:115`；`renderPrompt()` 是 `assemble()` 的唯一渲染口（`dsh-agent-loop/lib/index.js:1014`） |
@@ -83,23 +85,12 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 
 （`lib/index.js`）改动时不要把守卫挪进 `rules.js` 的纯函数里假装有兜底。
 
-### 4. 设置页导航图标只能做可逆的 DOM 补丁
+### 4. 设置页图标与插件页设置入口（0.4.0 线）
 
-用户实测反馈：「额外上下文」这一行用的是**齿轮**，与“设置”本身撞脸。根因是壳层设计（见契约表最后两行与 `navIcon` 白名单）。插件做法（`client.js` 的「设置页导航图标」分区）：
-
-1. 注册 `settings.action`（id `extra-context-nav-icon`）作为挂载点——它与设置面板同生命周期，面板关闭即随 fiber 卸载并回滚；
-2. 挂载点在 `useLayoutEffect` 里把 `IconContextInjectionOutline16` 渲染进 `display:none` 的模板 div，取图标源码作 mask：**0.2.2 起必须优先用 `primitives.ICON_SYMBOLS`**（按 `data-icon` / `<use href>` 查到符号 id，取完整 SVG），因为组件 `outerHTML` 只有 `<use>`、直接当 mask 会空白；旧线没有该导出时退回 `outerHTML` 并 **必须补 `xmlns`**（否则 data: URI 里的 SVG 按 HTML 解析、mask 静默失效）；
-3. `patchSettingsNavIcon(doc, source, label)` 在 `nav button` 里按 `textContent.trim() === '额外上下文'` 精确匹配（前缀相同的行不会误伤），给按钮打 `data-dec-nav-icon`、写内联 CSS 变量，并挂 `MutationObserver` 以便壳层重建导航后补回来；
-4. 样式（`.dec-nav-icon-template` + `[data-dec-nav-icon]` 三条规则）隐藏原 svg，用 `::before` + `mask` 画图标。`::before` 是 flex item 而**不是绝对定位**：尺寸/间距沿用壳层布局，壳层改内边距也不会错位；图形用 `currentColor`，选中/悬停/深色主题配色继续跟随壳层；
-5. **样式表由插件级 `installStyles(ctx)` 注入（在 `apply()` 里），任何组件都不负责它**：按 `style[data-dec-owner="dsh-extra-context-v1"]` 认领自己那份样式、写 `data-plugin`，元素存活但文本过期时重写文本，并用 `ctx.effect` 做**引用计数**（HMR 先卸旧 fiber 再 materialize 新的，计数保证窗口内样式不被提前移除；归零才移除，副作用可逆）。
-
-第 5 条是被真实缺陷逼出来的（用户反馈：“刷新后打开设置页，图标还是旧的齿轮；点一下额外上下文才对”）：注入原先长在分区组件里，而分区要等用户点开那一行才渲染，补丁却挂在 `settings.action`（面板一打开就渲染）——两个生命周期不再嵌套，于是“标记已打、CSS 未到”。**要点：样式的所有者应当是插件（apply），不是某个组件**；组件一旦挂在比样式更早/更广的生命周期上（导航补丁、overlay、状态栏…），组件级注入就覆盖不到。`dsh-chat-archive-manager` 同样是 `apply()` 级 + 引用计数，可直接参照。
-
-全部状态都在按钮 dataset / 内联样式上并做引用计数，清理函数能完整还原成齿轮；`document`、模板 svg、`querySelectorAll` 任一拿不到都静默退化（最差继续显示齿轮，绝不报错到设置页）。
-
-> 壳层哪天支持在 slot 选项里声明 `icon`，这段补丁就该整块删掉——它不是能力，是权宜。**改前先回读 `dsh-client-ui-settings-general` 的 `navIcon`/`rows` 两处源码。**
->
-> **0.2.2-rc.2 起已经是双路径**：`apply()` 同时注册官方 `settings.section.icon`（id `extra-context`，组件 `ExtraContextSectionIcon` 带 `data-dec-section-icon` 标记）与 `settings.action` 的 DOM 补丁。补丁的 `mark()` 每轮检查按钮内是否有官方槽标记，有则撤销本插件补丁；`installNavIconPatch()` 在安装前也先检测官方槽。旧壳层（alpha.2）没有该槽，`inject` 回调不触发、补丁照旧工作。
+- 图标：`apply()` 注册官方 `settings.section.icon`（id `extra-context`），组件 `ExtraContextSectionIcon`。0.4.0 线（alpha.1 与 rc.1）都有该槽，**旧的 DOM 图标补丁与 `settings.action` 挂载点已删除**——不要再恢复它们。
+- 设置页：`apply()` 注册 `settings.section`（id `extra-context`、order 100）与 `plugins.bundle.settings`（id `dsh-extra-context/plugin-settings`）：后者只在组合包详情、且 `subject.kind === 'bundle' && subject.pkg.name === 'dsh-extra-context'` 时渲染摘要卡片。
+- 「打开完整设置」按钮通过 `ctx.get('settingsNavigation')` 可选读取（rc.1 新增，alpha.1 没有）：服务缺失时不渲染按钮，只显示「在设置 → 额外上下文 中打开」的提示；读取与 `open({ section: 'extra-context' })` 都包在 try/catch 里。
+- 样式仍由 `apply()` 插件级注入、按 `data-dec-owner` 认领并引用计数；插件页摘要卡片样式（`.dec-plugin-settings*`）与面板样式同一份表。
 
 ### 5. 压缩摘要的写作语言必须被拉回用户的额外上下文
 
@@ -127,7 +118,7 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 
 - `lib/rules.js`：纯逻辑（规范化 / 过滤 / 渲染 / 预算）。**不对用户文本做任何改写**——`{{…}}` 由 section 的 `interpolate: false` 原样放行，不再用“把 `{{` 拆成零宽字符”的老 hack。只依赖 Node 内置，可在 `node --test` 下独立验证。分段的形状是 `{ id, enabled, text }`：`label`（分段名称）与 `order` 字段都已随功能移除，规范化只挑已知字段，老数据里的残留键一律丢弃；顺序即数组顺序。
 - `lib/index.js`：Cordis 入口。模块作用域导出 `Config`（`enabled` / `segments[{id,enabled,text}]` / `maxBytes`，三者都 `.volatile()`），**并且必须同时挂在 `default` 插件对象上**——loader 的 `unwrapExports()` 在有 default 时返回 default，`runtime.Config` 只从那里读；只写命名导出会让条目拿不到 schema（`entryPresent:false`、动作控件禁用、写入被拒，用户实测反馈，`test/manifest.test.js` 有守卫）→ 版本门 → 装配 section / 状态路由 / **压缩摘要补充指令（`llm/stream`，见实现事实 5）**；`settings.configure({auto:false})` 只声明"本实例自带设置页"。其余导出仅为测试与兼容检查可见。
-- `client.js`：单文件 CJS 惰性 bundle（无构建步骤，逻辑分层靠函数分区）。`apply()` 做三件事：取设置条目控制器（`ctx.configForms.get('dsh-extra-context')`，只用于写入）、注入插件样式表、注册两个插槽（`settings.section` id `extra-context` order 100；`settings.action` id `extra-context-nav-icon` order 100，仅作导航图标补丁的挂载点）。**插件设置入口一律排到 DSH 自带分区之后（`order ≥ 100`），别再按“挨着谁放”挑数字**——0.1.5 用的 25 与内置的 `archived-sessions` 正好并列，谁先谁后只能靠注册顺序决胜；约定见根 `AGENTS.md` 的 Slot 章节。客户端**不**做 schema 校验（bundle 里拿不到 schemastery，`dsh-client-ui-settings` 也不导出 `Schema`）；宿主是权威，组件对任何字段都防御性读取。界面上两个开关（动作行右侧的总开关、每行行首的启停）**都用官方 `Switch`**，插件样式只负责定位（`.dec-master{…margin-left:auto}` / `.dec-row-switch{flex:none}`），不给它写尺寸或配色。分段排序有三条入口：行首手柄的 HTML5 拖拽、手柄聚焦后的 ↑/↓、展开后的「上移/下移」（触屏没有 HTML5 拖拽）；三者都改数组顺序并立即提交，拖影用壳层 `useRowDragPreview`（取不到时退化为无预览）。
+- `client.js`：单文件 CJS 惰性 bundle（无构建步骤，逻辑分层靠函数分区）。`apply()` 做三件事：取设置条目控制器（`ctx.configForms.get('dsh-extra-context')`，只用于写入）、注入插件样式表、注册三个插槽（`settings.section` id `extra-context` order 100；`settings.section.icon` 同 id；`plugins.bundle.settings` 摘要入口 `dsh-extra-context/plugin-settings`）。**插件设置入口一律排到 DSH 自带分区之后（`order ≥ 100`），别再按“挨着谁放”挑数字**——0.1.5 用的 25 与内置的 `archived-sessions` 正好并列，谁先谁后只能靠注册顺序决胜；约定见根 `AGENTS.md` 的 Slot 章节。客户端**不**做 schema 校验（bundle 里拿不到 schemastery，`dsh-client-ui-settings` 也不导出 `Schema`）；宿主是权威，组件对任何字段都防御性读取。界面上两个开关（动作行右侧的总开关、每行行首的启停）**都用官方 `Switch`**，插件样式只负责定位（`.dec-master{…margin-left:auto}` / `.dec-row-switch{flex:none}`），不给它写尺寸或配色。分段排序有三条入口：行首手柄的 HTML5 拖拽、手柄聚焦后的 ↑/↓、展开后的「上移/下移」（触屏没有 HTML5 拖拽）；三者都改数组顺序并立即提交，拖影用壳层 `useRowDragPreview`（取不到时退化为无预览）。
 
 ## 运行期行为
 
@@ -136,7 +127,8 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 | system prompt | `<name: deployment:extra-context, order: 204, interpolate: false, text: () => renderForPrompt()>`；用户文本里的 `{{…}}` 原样进入 prompt |
 | 设置条目 | `dsh-extra-context`（profile 里这一行的 `config` 段）。用户写入走客户端 `configForms.mutate` → `configEditor` 落进 profile patch；宿主读 `config.<字段>.get()`；旧 `settings.yaml.imported` 的 `extra-context:` 段只读兜底（见实现事实 2） |
 | 状态路由 | `GET /dsh-extra-context/status`，显式 `auth: 'required'`（0.2.3 起由壳层 Token/Connection 在 handler 前鉴权），handler 仍要求 `x-dsh-extra-context-client: 1` 且同源 |
-| 设置页导航图标 | 由 `settings.action` 挂载点 + `patchSettingsNavIcon()` 在设置面板打开期间绘制 `IconContextInjectionOutline16`；面板关闭即回滚成壳层齿轮（见实现事实 4） |
+| 设置页导航图标 | 由官方 `settings.section.icon` 槽绘制 `IconContextInjectionOutline16`（见实现事实 4）；DOM 补丁已删除 |
+| 插件页设置入口 | `plugins.bundle.settings` 摘要卡片 + 可选「打开完整设置」（`settingsNavigation` 缺失时只提示） |
 | 压缩摘要请求 | `purpose === 'compaction'` 的 `llm/stream` 请求末尾会多一条 `source.kind = 'plugin'`、`plugin = 'dsh-extra-context'` 的 user 消息（额外上下文原文 + 语言/装饰两条说明）。它只存在于这次模型请求里，**不进会话记录**（见实现事实 5） |
 
 全部副作用都走 `ctx.effect` / ctx 服务的 disposer，`stop` 或卸载后不残留 section、工具与路由。
@@ -163,7 +155,8 @@ text: () => { try { return renderForPrompt() } catch (error) { log('error', …)
 - 预览分区（注入缺陷验证过）：卡片必须**恰好两段** `['dec-preview-text','dec-preview-cost']`，把 `.dec-preview-note` 塞回去 → 2 个用例红；「它写在每次对话的最前面，优先于其他说明」必须出现在标题下方的 `.dec-intro-line` 里，从那里删掉 → 1 个用例红（同时守着"卡片里不得再出现这句"）。
 - 开关与 `label` 移除（本轮新增的护栏，全部**注入缺陷验证过**）：primitives 桩把 `Switch` 渲染成 `type: 'switch'`，于是"用的是官方组件还是自绘控件"在渲染树上可判定——①去掉 `.dec-master{margin-left:auto}` → 顶部排版用例红；②把总开关/行内开关换回自绘按钮或原生 checkbox → 4 个用例红（含 `dec-check` 残留检测）；③行内开关丢掉 `dec-row-switch` 定位类 → 4 个用例红；④行内开关被按下 `disabled: true` → 「写入进行中不得禁用输入控件」用例红；⑤新增分段时把 `label` 写回去 → 2 个用例红（添加分段的字段清单断言 + 脏数据用例）。另外 `decode`、`buildStatus`、`normalizeSettings` 与真实 schemastery 的 `toJSON()` 各有一条"不得再出现 `label`"的断言。
 - 排序（本轮新增，全部注入缺陷验证过）：拖拽重排后提交的 `segments` 顺序必须是 `['b','c','a']`（把 `dropOn` 里的 `moveSegment` 调用删掉 → 1 个用例红）；手柄必须 `draggable` 且声明 `aria-keyshortcuts`（改成 `draggable: false` → 1 个用例红）；方向键/上移下移必须真的交换（把 offset 改成 0 → 1 个用例红）；拖到自己原位不得写设置；只读时手柄不可拖、方向键与移动按钮都不写设置。
-- 导航图标补丁：挂载点/CSS 变量/dataset 键**三处同源**（各自写一遍字面量就会静默失效）、0.2.2 sprite 图标必须经 `ICON_SYMBOLS` 还原成自包含 mask（残留 `<use>` 会空白）、必须补 `xmlns`、可回滚（引用计数递减、断开 MutationObserver、重建后补回）、`apply` 必须注册 `settings.action`、样式必须插件级注入（删掉 `apply()` 里的 `installStyles(ctx)` → 单测与 `tools/dsh-icons/verify-nav-icon.js` 的 `stylesInjected/originalIconHidden/maskApplied/squareIconBox` 四项同时失败）、样式表引用计数必须递减而不是清零。
+- 图标：只注册官方 `settings.section.icon`（id 与分区 id 相同）；DOM 补丁已整体删除，不要再加回 `settings.action` 挂载点。
+- 样式必须插件级注入（删掉 `apply()` 里的 `installStyles(ctx)` → 单测变红）、样式表引用计数必须递减而不是清零。
 
 测试基建的两个坑（写在 `test/client.test.js` 顶部，勿简化）：**React 桩必须按组件实例分池**——曾用“全局游标 + 全局数组”，父子组件 hook 槽位互相推挤，同一 `useRef` 位置在不同渲染轮次返回不同对象，看起来像产品缺陷、实际是桩的错；**`useCallback` 桩必须真记忆化**——曾写成 `useCallback(fn) { return fn }`，回调标识每轮变化，`useEffect([flush])` 的清理每轮重跑，“打字过程中不得写设置”的守卫因此恒为真。
 
@@ -197,7 +190,7 @@ npm test
 npm run pack:check
 ```
 
-- 当前测试 82 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、拖拽排序（三条入口）、导航图标补丁、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
+- 当前测试 76 项，覆盖：版本门/定位/规范化/渲染/预算/装配、客户端组件与样式、写入时机与重试、预览口径、状态路由鉴权、图标对齐与字数口径、拖拽排序（三条入口）、插件页设置摘要与 `settingsNavigation` 可选降级、样式表注入与引用计数、Windows 装载路径、压缩摘要补充指令。
 - 关键守卫：`test/host.test.js` 的版本门/定位/合并优先级；`test/client.test.js` 的渲染/写入/预览/样式；`test/manifest.test.js` 的四处同源与 `Config` 导出。
 - 历史逐轮数据与注入缺陷验证见 `docs/compat-log.md` 的 F1 等轮次；真实部署已验证 `/status`、设置分区、写盘、新会话自动带入上下文。
 - 导航图标补丁的几何用 `node tools/dsh-icons/verify-nav-icon.js --plugin dsh-extra-context --measure` 离线量；裸 `/plugins/<id>/client.js` 取不到，客户端加载只能看页面现象。

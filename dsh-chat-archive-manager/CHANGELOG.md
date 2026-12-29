@@ -1,5 +1,18 @@
 # 变更记录
 
+## [0.9.0] - 2026-12-29
+
+- 修复设置菜单「归档管理」图标与文字不对齐：`settings.section.icon` 组件直接返回图标元素，去掉多余的 `<span>` 包装（壳层 flex 容器内的继承行高导致图标上移）。
+### 新增
+
+- 插件页元数据：`icon.svg`、`meta.detail` 与中英 `docs/DETAIL*.md`。
+- 插件页「设置」标签新增摘要入口与「打开归档管理」按钮（`plugins.bundle.settings`；`settingsNavigation` 缺失时只显示提示）。
+- `dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。
+
+### 移除
+
+- 删除 0.4.0 线内已无用的设置导航 DOM 图标补丁、`settings.action` 挂载点与相关样式/测试；导航图标改用官方 `settings.section.icon` 槽。
+
 ## [0.8.1] - 2026-12-28
 
 ### 变更

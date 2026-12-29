@@ -41,6 +41,7 @@ function createPlugin(options = {}) {
     createElement(type, props, ...children) {
       return { type, props: props || {}, children }
     },
+    useEffect() {},
     useState(initial) {
       const index = cursor++
       if (!(index in states)) states[index] = initial
@@ -81,7 +82,7 @@ function createContext(workspaces, uiWorkspace = { startSession() {} }) {
       workspaces,
       slots: {
         inject(name, factory) {
-          assert.equal(name, 'sidebar.footer.action')
+          assert.equal(['sidebar.footer.action', 'plugins.bundle.settings'].includes(name), true)
           return factory()
         },
         register(options, component) {
@@ -217,8 +218,12 @@ test('registers a dedicated general-session action without replacing native New 
     uiWorkspace.startSession()
     assert.deepEqual(calls, [['start', undefined]])
 
-    assert.equal(harness.registrations.length, 1)
+    assert.equal(harness.registrations.length, 2)
     const registration = harness.registrations[0]
+    const pluginSettings = harness.registrations[1]
+    assert.equal(pluginSettings.options.name, 'plugins.bundle.settings')
+    assert.equal(pluginSettings.options.id, 'dsh-default-workspace/plugin-settings')
+    assert.equal(pluginSettings.options.order, 20)
     assert.deepEqual({
       name: registration.options.name,
       id: registration.options.id,
@@ -460,5 +465,32 @@ test('installs and removes dedicated sidebar styles', async () => {
     globalThis.fetch = previousFetch
     if (previousDocument === undefined) delete globalThis.document
     else globalThis.document = previousDocument
+  }
+})
+
+test('插件页设置摘要只在本插件的组合包页渲染，并读取受管工作区状态', async () => {
+  const workspaces = {
+    list: { getSnapshot: () => ({ items: [] }), subscribe: () => () => {} },
+    async rename() {}, async delete() {}, async insertBefore() {}, async updateEnvironment() {}, async refresh() {}
+  }
+  const harness = createContext(workspaces)
+  const previousFetch = globalThis.fetch
+  globalThis.fetch = async () => statusResponse()
+  try {
+    const { plugin, render } = createPlugin()
+    plugin.apply(harness.ctx)
+    await settle()
+    const entry = harness.registrations[1]
+    const face = entry.options.inject()
+    assert.equal(entry.options.name, 'plugins.bundle.settings')
+    assert.equal(entry.component({ subject: { kind: 'bundle', pkg: { name: 'other' } }, ...face }), null)
+    assert.equal(entry.component({ subject: { kind: 'item', id: 'x' }, ...face }), null)
+    const tree = render(entry.component, { subject: { kind: 'bundle', pkg: { name: 'dsh-default-workspace' } }, ...face })
+    assert.equal(tree.props['data-dsh-default-workspace-settings'], '')
+    const loaded = await face.loadManagedStatus()
+    assert.equal(typeof loaded.path, 'string')
+  } finally {
+    globalThis.fetch = previousFetch
+    harness.cleanup()
   }
 })

@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "IM 执行进度卡片",
-    "description": "在飞书等 IM 聊天中流式更新一个进度卡片，显示当前动作、最近工具调用与耗时。"
+    "description": "在飞书等 IM 聊天中流式更新一个进度卡片，显示当前动作、最近工具调用与耗时。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

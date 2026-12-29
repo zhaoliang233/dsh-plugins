@@ -25,7 +25,7 @@
 |---|---|
 | `dsh-default-workspace/` | 创建并保护受管的“通用会话”默认 Workspace，并提供独立的新建通用会话入口 |
 | `dsh-chat-archive-manager/` | 设置页的归档管理：分组浏览、批量归档、恢复与 fail-closed 永久删除，不创建额外 Workspace |
-| `dsh-local-plugin-manager/` | 面向插件开发者：设置页独立分区「插件开发」，管理当前 web profile 里以 `link:` 挂载的本地源码插件 |
+| `dsh-local-plugin-manager/` | 面向插件开发者：设置页独立分区「插件开发」+ 插件页详情贡献（本地源码徽标/信息），管理当前 web profile 里以 `link:` 挂载的本地源码插件 |
 | `dsh-sticky-user-bubble/` | 阅读长对话时把已滚出顶部的用户气泡固定在阅读区顶部；与 DSH 会话面板重叠时让位（左移或暂时收起）；设置 → 通用的开关可关闭 |
 | `dsh-mobile-compat/` | **已弃用（2026-12-15）**：官方 DSH 已自带移动端适配；不再维护、不再发布，默认跳过更新/兼容性处理与批量安装卸载 |
 | `dsh-auto-load-history/` | 打开会话时自动补齐整段历史，顶部「加载更早」不再常驻（设置→通用末尾的总开关可关闭） |
@@ -57,7 +57,7 @@ open tools/dsh-icons/preview.html        # 选图标：搜索/字重档位/真�
 node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设置页导航图标补丁的几何（无需真实 GUI，六项 checks 全过才退出 0）
 ```
 
-**选或换图标前先在预览页确认名字存在**：图标来自浏览器侧 `dsh-client-ui-primitives` 的模块导出对象（`0.2.3-alpha.3` 起是它自己的动态 client bundle `lib/client.js`，更早是壳层 `__ModuleLoader__` seed 的冻结对象），没被打进去的名字 `require` 回来是 `undefined`，组件会静默渲染成空白。**0.1.7 把旧的数字档位（`IconXxx14`/`16`/`20`）换成了字重档位 `…Medium`（描边 1.3）/`…Regular`（描边 1），同一行里的图标必须同字重档位**；换图标的取值处写候选链兜底（`iconOf()`），别直接解构。设置页分区图标有两条路：**0.2.2-alpha.3 起壳层提供 `settings.section.icon`（list/root/inline，未知 id 仍回落齿轮）**；现有四个插件为兼容 alpha.2 仍走 DOM 补丁，补丁必须同时隐藏旧结构的直接 `svg` 与 alpha.3 的 `>span[aria-hidden=true]` 包装层及内部 svg（只认 `>svg` 会漏掉，表现为「自定义图标 + 齿轮」两个）。现成实现、关键事实与离线几何验证见该工具 README。
+**选或换图标前先在预览页确认名字存在**：图标来自浏览器侧 `dsh-client-ui-primitives` 的模块导出对象（`0.2.3-alpha.3` 起是它自己的动态 client bundle `lib/client.js`，更早是壳层 `__ModuleLoader__` seed 的冻结对象），没被打进去的名字 `require` 回来是 `undefined`，组件会静默渲染成空白。**0.1.7 把旧的数字档位（`IconXxx14`/`16`/`20`）换成了字重档位 `…Medium`（描边 1.3）/`…Regular`（描边 1），同一行里的图标必须同字重档位**；换图标的取值处写候选链兜底（`iconOf()`），别直接解构。设置页分区图标：**0.4.0 线整条都有 `settings.section.icon`（list/root/inline，未知 id 仍回落齿轮）**，在用的插件（`dsh-extra-context` / `dsh-chat-archive-manager` / `dsh-local-plugin-manager`）都已改为只注册该槽，DOM 图标补丁与 `settings.action` 挂载点已在 2026-12-29 删除。工具 README 里的旧 DOM 补丁说明只适用于已弃用的旧线插件。
 
 ## 环境事实
 
@@ -154,6 +154,7 @@ node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设�
 - **字节级 base64 必须自实现**（查表法）：宿主 `btoa` 是 `Buffer.from(s,'utf-8')` 实现，会把二进制当 UTF-8 文本二次编码、损坏图片字节（踩过此坑）。
 - Cordis 4 没有 `service/ready` 事件；新代码用动态 `ctx.inject` 管理生命周期。
 - 所有副作用必须可逆：补丁/路由/disposer 进 `ctx.effect`，事件监听 `ctx.on` 随 fiber 自动移除——保证不侵入 dsh 源码、运行时全可逆、能干净卸载。
+- **插件显示名与简介走 locale 资源**：每个插件都配 `locale/en.json` 与 `locale/zh.json`（`meta.title`、`meta.description`，纯文本），`package.json#exports` 导 `"./locale/*.json": "./locale/*.json"`，`files` 列入 `"locale"` 并同步 `scripts/check-pack.js` 期望清单；缺 locale 时列表回退显示包名与 `package.json#description`。
 
 ### 双面插件（浏览器 UI）
 
@@ -179,9 +180,20 @@ node tools/dsh-icons/verify-nav-icon.js --plugin <插件> --measure   # 量设�
 | 110 | `dsh-local-plugin-manager` |
 | 120 | `dsh-default-tuner` |
 | 130 | `dsh-mcp-workbench` |
-| 140 | `dsh-chat-archive-manager`（`NAV_ICON_ORDER` 跟随它） |
+| 140 | `dsh-chat-archive-manager` |
+| 150 | `dsh-im-progress-card` |
 
-`settings.general.item` 用的是另一条线（`dsh-auto-load-history` = 110、`dsh-sticky-user-bubble` = 120），两个 slot 互不影响，别把两边的数字放在一起比。
+`settings.general.item` 用的是另一条线（`dsh-auto-load-history` = 110、`dsh-sticky-user-bubble` = 120、`dsh-workspace-running-indicator` = 130，都落在「设置 → 通用 → 常规」默认分组），两个 slot 互不影响，别把两边的数字放在一起比。
+
+### 插件页设置入口（2026-12-29 约定）
+
+- 插件自己的设置面板继续用 `settings.section`：`0.4.0` 线插件页会按注册包名（entry `module` 自动打戳）把它自动认领到组件行详情（行 moduleName === 包名、且该行未注册 `plugins.row.config`）。
+- 小型开关/摘要/跳转入口注册 `plugins.bundle.settings`（list，owner props `{ subject }`，只渲染在组合包「设置」标签）；组件必须对非本包 `subject` 返回 `null`。`settingsNavigation`（`open({ section })`）只有 rc.1 起有，用 `ctx.get('settingsNavigation')` 可选读取，缺失时不渲染跳转按钮。
+- 插件页详情扩展用 `plugins.detail.badge` / `plugins.detail.section`（owner props `{ subject }`）；`plugins.item` 官方保留给内置插件配置，第三方不要使用。
+- 需要客户端注册的插件在 `package.json#dsh.client.inject` 里补上声明槽位的官方包（如 `@deepseek-ai/dsh-client-ui-plugin-manager`）。
+- 每个插件应提供 `icon.svg`（`exports["./icon"]`、`files` 收录）与本地化 `meta.detail` + `docs/DETAIL.md`/`docs/DETAIL.zh.md`（`files` 收录 `docs`），插件页「概述」才不会回退整篇 README。
+- **设置菜单图标组件必须直接返回图标元素**（`settings.section.icon`，与官方内置 `navIcon` 同构），不要外包一层 `<span>`：壳层 `.navIcon` 是 flex 容器，外包 span 会引入继承行高（22px）的行盒，把 16px 图标顶高、与菜单文字错位（2026-12-29 用户实测）。`size` 由壳层传入（16），组件里读取 `props.size` 即可。
+- **有独立设置 UI 就必须有设置页（用户规则，2026-12-29）**：插件只要在插件页或其他位置提供可编辑的独立设置表单（`plugins.row.config` / `plugins.bundle.config` 等），就必须同时在设置菜单注册对应的 `settings.section` 设置页（与插件页表单共享同一份 Host 配置与表单模型）。只有单个开关的偏好放进 `settings.general.item`（已在「设置 → 通用」菜单内）；只读信息区块不算设置 UI。
 
 ### 子代理委派纪律
 

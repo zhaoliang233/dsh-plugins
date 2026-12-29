@@ -38,6 +38,8 @@ dsh plugin --profile web remove dsh-default-workspace    # 卸载
 
 受管 Workspace 解析期间的连续点击会合并为一次启动。解析失败时入口显示「新建失败，点击重试」，收起态 Tooltip 与无障碍标签表达同一状态。
 
+「插件 → 已安装 → 通用会话工作区 → 设置」标签会显示受管工作区的状态与目录。
+
 ## 注意事项
 
 - 受管目录决定会话 cwd 和 `workspace-write` 写入边界；它不限制 DSH 与操作系统允许的绝对路径读取，写到目录之外仍需会话权限或一次性批准。

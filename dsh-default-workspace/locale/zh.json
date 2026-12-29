@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "通用会话工作区",
+    "description": "创建并保护置顶的「通用会话」默认 Workspace，并在侧边栏底部提供「新建通用会话」入口；受管工作区不可改名、删除或排序。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

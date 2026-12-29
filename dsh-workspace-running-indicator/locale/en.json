@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Workspace running indicator",
+    "description": "Shows the highest-priority session status (waiting, running, or completed and unread) at the end of a collapsed workspace row in the sidebar, including the ungrouped bucket.",
+    "detail": "docs/DETAIL.md"
+  }
+}

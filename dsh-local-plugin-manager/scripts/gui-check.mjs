@@ -89,9 +89,7 @@ async function connect() {
 /** 页内取值脚本：只读 DOM，不替组件推导任何状态。 */
 const READ_NAV = `(() => [...document.querySelectorAll('nav button')].map((button) => ({
   label: (button.textContent || '').trim(),
-  patched: button.dataset.dlpmNavIcon === '',
-  mask: (button.style.getPropertyValue('--dlpm-nav-icon-mask') || '').slice(0, 22),
-  drawn: (getComputedStyle(button, '::before').maskImage || '').slice(0, 22)
+  officialIcon: button.querySelector('[data-slot="settings.section.icon"]') !== null
 })))()`
 
 const READ_SECTION = `(() => {
@@ -212,8 +210,7 @@ check(
   JSON.stringify(labels)
 )
 const selfRow = nav.find((row) => row.label === SECTION_LABEL)
-check('导航行的专属图标补丁已打上', selfRow?.patched === true && selfRow.mask.startsWith('url("data:image/svg'), JSON.stringify(selfRow))
-check('专属图标真的画了出来（::before 的 mask 生效）', typeof selfRow?.drawn === 'string' && selfRow.drawn.includes('data:image/svg'), selfRow?.drawn)
+check('导航行的官方图标槽已渲染', selfRow?.officialIcon === true, JSON.stringify(selfRow))
 check('没有复用官方插件分区的 tab（客户端不注册 settings.plugins.tab）',
   await cdp.evaluate(`document.querySelectorAll('section[aria-label="${SECTION_LABEL}"]').length === 0`), '分区在点开前不应渲染')
 

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "IM thread sessions",
+    "description": "Routes IM thread messages such as Feishu topics to isolated hosted DSH sessions per thread, so one bot's conversations in different threads stay separate.",
+    "detail": "docs/DETAIL.md"
+  }
+}

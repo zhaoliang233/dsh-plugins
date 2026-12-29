@@ -1,6 +1,6 @@
 {
   "name": "dsh-im-progress-card",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -16,6 +16,7 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
+    "./client": "./client.js",
     "./package.json": "./package.json"
   },
   "dshCompatibility": {
@@ -31,19 +32,29 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   },
   "files": [
     "lib",
+    "client.js",
     "cordis.patch.yml",
     "locale",
     "icon.svg",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "docs"
   ],
   "scripts": {
-    "check": "node --check lib/index.js && node --check lib/format.js && node --check lib/renderer.js && node --check scripts/check-pack.js && bash -n install.sh && bash -n uninstall.sh",
+    "check": "node --check lib/index.js && node --check lib/format.js && node --check lib/renderer.js && node --check client.js && node --check scripts/check-pack.js && bash -n install.sh && bash -n uninstall.sh",
     "test": "node --test test/*.test.js",
     "pack:check": "node scripts/check-pack.js",
     "publish:check": "npm run check && npm test && npm run pack:check",

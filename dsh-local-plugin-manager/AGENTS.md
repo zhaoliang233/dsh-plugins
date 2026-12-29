@@ -2,6 +2,8 @@
 
 ## 定位与边界
 
+**`2026-12-29` 插件页迭代（未发布）**：保留设置页「插件开发」聚合面板；新增插件页元数据（`icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`）；删除 0.4.0 线内多余的导航图标 DOM 补丁与 `settings.action` 注册，只保留官方 `settings.section.icon`；新增 `plugins.detail.badge`（`dsh-local-plugin-manager/badge`）与 `plugins.detail.section`（`dsh-local-plugin-manager/section`）在插件页展示 link: 源码信息；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。单测 46/46、`publish:check` 通过（未做真机 GUI 复测）。
+
 面向**插件开发者**的本地开发插件管理：只管理 DSH `>=0.4.0-alpha.1 <0.4.1` 兼容发布线的 `web` profile 中已安装的 `link:` bundle（`0.4.0-alpha.1`、`0.4.0-rc.1` 已逐版本验证）。不扫描未安装源码、不安装或更新插件、不管理 Agent preset、不删除源码或插件数据，也不修改 DSH 安装包。
 
 `0.2.2-rc.1`（2026-11-05，同线例行）已同样逐包核对：`dsh-atomic-write` 逐字相同；`dsh-plugin-manager` 只改了 `git ls-remote` 的 argv 记录与连接失败诊断经 install-log 回传，`writePluginEnabled`/`removeBundle`/`dependencySpec` 未动；`dsh-app-boot` 的 `evaluatePluginCompatibility` 逐字相同（服务实现改用 `impl.ctx.fiber`）；`dsh-hmr` 只把 `include.refresh()` 包进 `try/catch`，并把 `entry.fiber` 改存 `registry.plugin()` 返回的 wrapper（`Object.create(fiber)`，属性访问不变；官方自己的身份比较已改成 `entry.fiber.ctx.fiber`，本包不做身份比较）；`cordis` 4.1 把 `fiber.store` 换成 `committed`/`provisions`（本包不读）。
@@ -97,9 +99,10 @@ plugin --profile web remove <server-derived-name> --config.minimumReleaseAge=0
 
 ## Client
 
-- `client.js` 是手写 lazy-CJS bundle，无 JSX/TypeScript/import；`exports.inject = ['slots']`；`package.json#dsh.client.inject` 依赖 `@deepseek-ai/dsh-client-ui-settings-general`（声明 `settings.section` 的包；换分区落点时必须同步改这里）。
+- `client.js` 是手写 lazy-CJS bundle，无 JSX/TypeScript/import；`exports.inject = ['slots']`；`package.json#dsh.client.inject` 依赖 `@deepseek-ai/dsh-client-ui-settings-general`（声明 `settings.section` 的包）与 `@deepseek-ai/dsh-client-ui-plugin-manager`（声明 `plugins.detail.badge` / `plugins.detail.section` 的包）；换落点时必须同步改这里。
 - 注册 `settings.section`：`id: 'plugin-dev'`、`order: 110`、`label: '插件开发'`。插件贡献的设置入口一律排到 DSH 自带项之后（`settings.section` / `settings.general.item` / `settings.plugins.tab` 的 order 都 ≥ 100）；DSH `0.2.2-alpha.2` 的内置分区 order 仍是 account −10 / general 0 / models 10 / plugins 15 / agent-presets 20（`0.1.7` 三版、`0.2.0-rc.2`、`0.2.1-alpha.2` 三次核对一致），本包的 110 仍排在全部内置分区之后。**同 slot 内各插件不复用同一档**：extra-context 100 / 本包 110 / default-tuner 120 / mcp-console 130 / chat-archive-manager 140（权威表在根 `AGENTS.md`，新增插件往下顺延）。注意 **`settings.general.item` 的内置上限已经越过 100**（`settings-session-log` 90、`current-version` 100），`settings.section` 与它不是同一个 slot，所以这里不冲突；升级 DSH 后仍要重新读一遍内置项的 order 上限。
-- **导航图标目前走 DOM 补丁**：`settings.section` 的注册选项只有 id/order/label；0.2.2-alpha.3 起壳层另提供 `settings.section.icon`（list/root/inline），并把 fallback 图标包进 `span.navIcon[aria-hidden=true]`——本包为兼容 alpha.2 暂不迁 slot，补丁 CSS 必须同时隐藏直接 `svg`、新包装层和内部 svg（只认直接 `svg` 会漏掉，表现为「自定义图标 + 齿轮」）。实现是 `patchSettingsNavIcon()`（原 svg 只做占位，图标用 `::before` + mask 画，配色继续跟随壳层；**0.2.2 起 mask 源码必须优先从 `ICON_SYMBOLS` 还原自包含 SVG**，组件 `outerHTML` 只有 `<use>`，直接作 mask 会空白），挂载点注册在 **`settings.action`**——它随设置面板挂载，面板一开就存在；不要挂在分区组件里，分区要等用户点开那一行才渲染，图标会晚一步才对（`dsh-extra-context` 踩过）。图标取 `IconCodeOutlineMedium`（`iconOf` 候选链兜底）。壳层未来若支持在 slot 选项里声明图标，这段补丁应立刻删掉。**0.2.2-rc.2 起已改为双路径**：`apply()` 额外注册官方 `settings.section.icon`（id `plugin-dev`，组件 `DevSectionIcon` 带 `data-dlp-section-icon` 标记）；补丁的每轮 `mark()` 检测 `[data-slot="settings.section.icon"]` 并撤销自己，官方槽接管后不会出现两个图标。旧壳层（alpha.2）没有该槽，补丁照旧兜底。
+- **导航图标只用官方槽**：`apply()` 注册官方 `settings.section.icon`（id `plugin-dev`，组件 `DevSectionIcon` 带 `data-dlp-section-icon` 标记，图标取 `IconCodeOutlineMedium` / `iconOf` 候选链兜底）。0.4.0 线整条都有该槽，旧的 DOM 图标补丁与 `settings.action` 挂载点已删除，不要再恢复补丁。
+- **插件页详情贡献**：`apply()` 注册 `plugins.detail.badge`（id `dsh-local-plugin-manager/badge`，order 30）与 `plugins.detail.section`（id `dsh-local-plugin-manager/section`，order 30）。两个组件都只用 `subject.kind` 为 `bundle` / `row` 的 `subject.pkg.name` 去匹配 Host 状态接口里的 `link:` 插件清单（共享 `loadPluginStatus()`，失败会清缓存以便重试）；匹配不到或未加载完成返回 null。徽标用官方 `Tag`（tone outline、class `dlpm-tag`）显示「本地源码」；信息区块展示源码路径、loader 行（`loaderRowsLabel` 有信息时）、说明与状态，不重复启停/卸载控件（官方插件页已有）。
 - 控件与标记一律用官方 primitives：行开关是 `Switch`（`checked`/`onChange`/`label`/`disabled`/`title`），确认弹窗与「重试 / 刷新页面」是 `Button`（取消 `outline`，卸载 `primary` + 只覆盖按钮色 token 的 `.dlpm-danger-button`），行徽标是 `Tag`（身份 `outline`、已启用 `success`、已禁用 `quiet`、部分启用 `warning`；只借 `.dlpm-tag` 做 `flex:none` 布局），图标用 `IconRefreshOutlineMedium`/`IconTrashOutlineMedium`/`IconLoadingOutlineMedium`/`IconWarningOutlineMedium`，永久卸载必须经过 Modal 确认；管理器自身行禁用开关和卸载按钮。**不要为这些控件自绘外观 CSS 或 `role=switch` 按钮**：几何、调色板、焦点环与危险色都随 primitives 走，自绘一套只会在官方换皮肤后留下不会跟着变的第二套外观（`test/client.test.js` 拦 `dlpm-switch`/`dlpm-button`/`dlpm-badge` 之类的残留）。Client 只显示 Host DTO，不自行推导路径、bundle 或 patch 所有权。
 - 只使用当前 Inspect 公布的主题 token；样式和网络请求必须随组件/插件卸载清理。注入的 `<style>` 按引用计数共享并必须打 `data-plugin="dsh-local-plugin-manager"`（未打标签的样式会被别的 bundle 认领、热更新时误删；机制见根 `AGENTS.md`）。client HMR 重载只丢弃 fiber 而不跑旧 disposer，所以 `apply` 在元素仍在但文本过期时会重写样式文本。mutation 用同步 `actionRef` 单飞，开始时中止并递增 epoch 使旧 status GET 失效，防止旧快照覆盖 mutation 响应。
 - 每行在名称与版本/路径之间渲染 DTO 的 `description`：最多两行（`-webkit-line-clamp:2`），`title` 给全文。层级固定为名称（14/500/primary）> 说明（13/`label-secondary`，配 `color-mix` 7% 自混底板，浅色深色主题都不写死颜色）> 版本与路径（12/`label-tertiary`，纯元信息）；缺失占位「未提供说明」不画底板并小一档，避免空说明行假装成重点。
@@ -146,13 +149,14 @@ npm run publish:check
 ./install.sh
 ```
 
-`scripts/gui-check.mjs`（`npm run gui:check`）覆盖隔离宿主上的设置分区、导航图标、开关/徽标翻转与 patch 断言；`scripts/e2e-remove-reinstall.mjs`（`npm run e2e:check`）覆盖卸载/重装链路（manifest / 面板 / boot graph / patch / state.json 五处）。逐版本复跑数据与仪器问题见 `docs/compat-log.md` 的 J 轮次。
+`scripts/gui-check.mjs`（`npm run gui:check`）覆盖隔离宿主上的设置分区、官方图标槽、开关/徽标翻转与 patch 断言；`scripts/e2e-remove-reinstall.mjs`（`npm run e2e:check`）覆盖卸载/重装链路（manifest / 面板 / boot graph / patch / state.json 五处）。逐版本复跑数据与仪器问题见 `docs/compat-log.md` 的 J 轮次。
 
 - 与官方插件管理并存：在管理器禁用后，官方插件页应读到禁用并可就地启用；反向亦然；同一行始终只有一条覆盖项。
 - 官方插件页的行级开关要先点「查看 <包名>」进详情，再用「启用组件 <包名>」；列表上的「启用 <包名>」是 bundle 选择开关。
 - 运行态要等 dsh-hmr 重载完成（约 3 秒）再读 GUI；GUI 脚本的 patch 断言必须用 YAML 解析，不能逐行正则（流式 YAML 排列差异）。
 - 官方「安装」不等于「启用」：先写依赖，再选中 bundle；重装后仍是已禁用是 fail-closed 的预期，最后用本插件开关切回启用。
-- 真实 GUI 至少覆盖：分区顺序、专属导航图标 `::before` mask、全部 link 插件行、说明缺失占位与两行截断、loader 行只在有信息时出现、self 保护、官方 primitives 外观、启停后的 fiber/刷新、卸载确认、Figma patch 保留、重启后 tombstone 清理。
+- 真实 GUI 至少覆盖：分区顺序、官方图标槽渲染、全部 link 插件行、说明缺失占位与两行截断、loader 行只在有信息时出现、self 保护、官方 primitives 外观、启停后的 fiber/刷新、卸载确认、Figma patch 保留、重启后 tombstone 清理、插件页详情里的「本地源码」徽标与信息区块。
+- 测试 46 项，含设置分区注册样式、开关/徽标/卸载确认、插件页详情贡献匹配与纯函数、导航图标补丁旧断言已移除。
 
 ## 发布与安装路线
 

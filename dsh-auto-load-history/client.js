@@ -944,6 +944,14 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    /** 插件页「设置」标签里的同一开关：只在打开本插件详情时渲染。 */
+    function AutoLoadHistoryPluginSettings(props) {
+      const subject = props?.subject
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PLUGIN_ID) return null
+      return React.createElement(AutoLoadHistoryRow, props)
+    }
+
     // ------------------------------------------------------------------ driver seat
 
     /**
@@ -1050,6 +1058,17 @@ window.__ModuleLoader__.load({
           setEnabled: preference.set
         })
       }, AutoLoadHistoryRow))
+      slots.inject('plugins.bundle.settings', () => slots.register({
+        name: 'plugins.bundle.settings',
+        id: `${PLUGIN_ID}/preference`,
+        order: 10,
+        locale: LOCALE_NS,
+        inject: () => ({
+          getEnabled: preference.get,
+          subscribeEnabled: preference.subscribe,
+          setEnabled: preference.set
+        })
+      }, AutoLoadHistoryPluginSettings))
     }
 
     exports.inject = inject
@@ -1066,6 +1085,7 @@ window.__ModuleLoader__.load({
       MAX_BINDING_RETRIES,
       MAX_STALLED_PAGES,
       PAGE_DELAY_MS,
+      AutoLoadHistoryPluginSettings,
       PLUGIN_ID,
       READER_IDLE_MS,
       ROW_ORDER,

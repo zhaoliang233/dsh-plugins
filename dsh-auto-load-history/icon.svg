@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-label="Auto-load session history">
+  <rect x="5" y="5" width="38" height="38" rx="9" fill="#0ea5e9"/>
+  <path d="M24 12v17M17.5 23.5 24 30l6.5-6.5" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="M14 36h20" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+</svg>

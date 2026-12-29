@@ -1,5 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { createRequire } from 'node:module'
+import { delimiter, dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { createProgressRenderer } from './renderer.js'
 
 export const PLUGIN_NAME = 'dsh-im-progress-card'
@@ -60,6 +62,83 @@ export function readDshPackage(entryPath = process.argv[1]) {
   throw new Error('cannot locate @deepseek-ai/dsh/package.json from the DSH CLI entry')
 }
 
+/**
+ * 从 DSH 安装里加载一个 Node 包（schemastery）。宿主插件不带 @deepseek-ai/* 依赖，
+ * 而 profile 条目的 schema 必须是真正的 schemastery 对象；按绝对路径动态 import，
+ * 并用 pathToFileURL 转成 file:// URL（Windows 上裸绝对路径会因盘符被当成协议而失败）。
+ * @param {string} dshRoot
+ * @param {string} name
+ * @returns {Promise<any>}
+ */
+export async function loadDshModule(dshRoot, name) {
+  const anchor = join(dshRoot, 'package.json')
+  const require = createRequire(anchor)
+  const resolved = require.resolve(name)
+  const imported = await import(pathToFileURL(resolved).href)
+  return imported.default ?? imported
+}
+
+/** 同步定位正在运行的 DSH 安装根目录：先看 CLI 入口，再退回 PATH 上的 dsh。 */
+export function locateDshRootSync(entryPath = process.argv[1]) {
+  const walkUp = (start) => {
+    let directory = start
+    for (let depth = 0; depth < 4; depth += 1) {
+      try {
+        const manifest = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'))
+        if (manifest?.name === '@deepseek-ai/dsh') return directory
+      } catch {
+        // 读不到/不是 JSON：继续向上
+      }
+      const parent = dirname(directory)
+      if (parent === directory) break
+      directory = parent
+    }
+    return undefined
+  }
+  if (typeof entryPath === 'string' && entryPath.trim() !== '') {
+    try {
+      const found = walkUp(dirname(realpathSync(entryPath)))
+      if (found !== undefined) return found
+    } catch {
+      // 入口不存在：落到 PATH 探测
+    }
+  }
+  const pathValue = typeof process.env.PATH === 'string' ? process.env.PATH : ''
+  for (const entry of pathValue.split(delimiter)) {
+    if (entry === '') continue
+    try {
+      const candidate = realpathSync(join(entry, 'dsh'))
+      const found = walkUp(dirname(candidate))
+      if (found !== undefined) return found
+    } catch {
+      // 该目录下没有可执行的 dsh
+    }
+  }
+  return undefined
+}
+
+const schemastery = await (async () => {
+  try {
+    const root = locateDshRootSync()
+    if (root === undefined) return null
+    return await loadDshModule(root, '@deepseek-ai/schemastery')
+  } catch {
+    return null
+  }
+})()
+
+/** 构造条目 schema；四个字段都声明 volatile，改配置时由 loader 就地更新运行中的 fiber。 */
+export function createConfigSchema(z) {
+  return z.object({
+    rendererId: z.string().default('progress-card').volatile(),
+    maxSteps: z.number().min(1).default(6).volatile(),
+    throttleMs: z.number().min(300).default(2000).volatile(),
+    tickMs: z.number().min(1000).default(5000).volatile(),
+  })
+}
+
+export const Config = schemastery === null ? undefined : createConfigSchema(schemastery)
+
 export function normalizeRendererOptions(config = {}) {
   return {
     id: typeof config.rendererId === 'string' && config.rendererId.trim() !== ''
@@ -100,4 +179,5 @@ export default {
   name: PLUGIN_NAME,
   inject,
   apply,
+  Config,
 }

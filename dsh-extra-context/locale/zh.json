@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "额外上下文",
+    "description": "为所有会话、子代理与 workflow 子步骤统一附加额外说明和上下文。设置页支持多条、排序、启停与实时预览，修改热生效并兼容长会话压缩。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

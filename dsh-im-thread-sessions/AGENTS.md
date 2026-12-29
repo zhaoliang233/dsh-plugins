@@ -1,8 +1,10 @@
 # dsh-im-thread-sessions 技术说明
 
+**`2026-12-29` 插件页迭代（未发布）**：新增 `icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`；新增 `client.js` 启用引导与 `dsh.client` 声明（`platform: web`、`inject: ['@deepseek-ai/dsh-client-ui-plugin-manager']`）。单测 14/14、`publish:check` 通过。
+
 ## 契约
 
-- Host-only bundle，`inject: ['im']`，不导出 `Config`（无配置项）。在 `apply` 中监听 `im/message` waterfall：`ctx.on('im/message', (event, next) => router.handle(event, next))`，注册顺序在 `session-commands`（`prepend: true`）之后、宿主内置分派（`unhandled`）之前。
+- Host 半体：`inject: ['im']`，不导出 `Config`（无配置项）。浏览器半体 `client.js` 只在插件页注册 `plugins.bundle.activation`（key `dsh-im-thread-sessions`）启用引导，不改路由与会话。在 `apply` 中监听 `im/message` waterfall：`ctx.on('im/message', (event, next) => router.handle(event, next))`，注册顺序在 `session-commands`（`prepend: true`）之后、宿主内置分派（`unhandled`）之前。
 - 只处理**话题线程子聊天**里的已寻址消息：`message.chat.ref.type === 'thread'` 且 `chat.parent` / `chat.rootMessage` 存在、`!message.sender.self`、`message.addressed`、`event.source.dispatch` 存在。其余消息一律 `next()` 交回后续监听器（内置分派或忽略）。
 - 话题会话 key 为 `im:thread:<chat.key>`（如 `im:thread:lark:cli_x|oc_group#om_root`）；同话题消息天然落到同一会话，不同话题各自独立。
 - 会话 `owner` 取 `dispatcher`：这样现有 `dsh-im-session-commands` 的默认 `resettable: ['dispatcher']` 可直接让 `/new`、`/clear` 重置话题会话。宿主对分派会话的特判还要求 key 以 `im:dispatcher:` 开头（`dispatcherSourceId`），话题 key 不匹配，因此不会继承分派会话跨聊天的发送权限；`effectiveSource` 走普通 `admittingSource` 分支。
@@ -17,8 +19,10 @@
 | `lib/index.js` | Cordis 入口、版本门（五个常量 + `classifyDshVersion`）、`applyForVersion` 注册监听 |
 | `lib/router.js` | 话题判定、会话键、组合映射、header、`createThreadRouter` |
 | `cordis.patch.yml` | 插入插件行 `dsh-im-thread-sessions`（无配置） |
+| `client.js` | 插件页启用引导（手写 lazy-CJS bundle） |
 | `test/router.test.js` | 路由、组合、幂等、透传分支的单元测试 |
 | `test/manifest.test.js` | 包声明、版本门四处同源、apply 行为守卫 |
+| `test/client.test.js` | 启用引导与 slot 注册 |
 
 ## 版本门与发布线
 

@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.5.0 - 2026-12-29
+
+### 新增
+
+- 插件页元数据：`icon.svg`、`meta.detail` 与中英 `docs/DETAIL*.md`。
+- 新增 `localStorage` 开关（默认开启），同时提供「设置 → 通用 → 常规」里的一行开关（`settings.general.item`，order 130）与插件页「设置」标签开关（`plugins.bundle.settings`）；关闭后清空指示器。
+- `inject` 增加 `slots`；client bundle 引入官方 `Switch`（requiring `react` 与 `@deepseek-ai/dsh-client-ui-primitives`），`dsh.client.inject` 声明 `@deepseek-ai/dsh-client-ui-plugin-manager` 与 `@deepseek-ai/dsh-client-ui-settings-general`。
+
 ## 0.4.1 - 2026-12-28
 
 ### 变更

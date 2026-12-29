@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-plugin-manager",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -15,6 +15,8 @@
     ".": "./lib/index.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "dsh": {
@@ -24,7 +26,8 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-ui-settings-general"
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },
@@ -42,9 +45,12 @@
     "lib",
     "client.js",
     "cordis.patch.yml",
+    "locale",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "icon.svg",
+    "docs"
   ],
   "scripts": {
     "check": "node --check lib/index.js && node --check lib/profile-manager.js && node --check lib/patch-writer.js && node --check lib/errors.js && node --check client.js && node --check scripts/check-pack.js && node --check scripts/gui-check.mjs && node --check scripts/e2e-remove-reinstall.mjs && bash -n install.sh && bash -n uninstall.sh",

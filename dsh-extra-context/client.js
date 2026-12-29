@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
       'IconDragHandleOutlineRegular',
       'IconDragHandleOutline16'
     )
-    const { Switch } = primitives
+    const { Button, Switch } = primitives
     /**
      * 行拖拽预览（壳层原语，0.2.3 起）：给浏览器一张整行快照，否则原生拖影只是
      * 手柄按钮那一小块。取不到时退化为空实现——拖拽本身照常工作，预览只是装饰。
@@ -69,7 +69,7 @@ window.__ModuleLoader__.load({
 
     /** 与宿主 lib/rules.js 的 SECTION_HEADING 必须逐字一致（预览要对得上实际注入）。 */
     const SECTION_HEADING = '以下内容由用户在 dsh-extra-context 中配置，对本会话与全部子代理持续有效。'
-    /** 设置页导航里的菜单名：既是 section 的 label，也是导航图标补丁的匹配依据。 */
+    /** 设置页导航里的菜单名，也是 section 的 label。 */
     const SECTION_LABEL = '额外上下文'
     /**
      * 设置分区 order。DSH 自带分区是 general 0 / models 10 / plugins 15 /
@@ -77,11 +77,6 @@ window.__ModuleLoader__.load({
      * 插件分区排在内置之后，不去插队、也不和内置的 25 并列（并列只能靠注册顺序决胜）。
      */
     const SECTION_ORDER = 100
-    /** 导航图标补丁在按钮 dataset 上留下的标记与引用计数（卸载时逐项回滚）。 */
-    const NAV_PATCH_FLAG = 'decNavIcon'
-    const NAV_PATCH_COUNT = 'decNavIconReferences'
-    /** 承载 mask 图形的 CSS 变量，由补丁按实例写进按钮的 inline style。 */
-    const NAV_PATCH_MASK = '--dec-nav-icon-mask'
     const STATUS_PATH = '/dsh-extra-context/status'
     const CLIENT_HEADER = 'x-dsh-extra-context-client'
     const STYLE_ID = 'dsh-extra-context-style'
@@ -317,19 +312,12 @@ window.__ModuleLoader__.load({
 .dec-preview-warn{font-size:12px;line-height:18px;color:var(--dsw-alias-state-warn-primary)}
 .dec-error{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary)}
 .dec-ok{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-state-success-primary)}
-/* 设置页导航图标补丁（成因见 patchSettingsNavIcon）：
-   壳层只给 4 个官方 id 配了图标，"额外上下文"会回落成齿轮；这里用 ::before
-   在**原来的 svg 位置**画专属图标，原 svg 只做占位。
-   - ::before 是该 flex 按钮的第一个 flex item，尺寸/间距完全沿用壳层布局，
-     因此不写死 padding-left 之类的坐标（壳层改内边距也不会错位）；
-   - 图形用 currentColor 上色，选中/悬停/深色主题的配色继续跟随壳层；
-   - 模板 div 只是 svg 源码的载体（补丁要拿 outerHTML 做 mask），不参与布局。 */
-.dec-nav-icon-template{display:none}
-/* 0.2.2-alpha.3 起壳层把原图标包进 <span aria-hidden>：新结构要连包装层一起隐藏，旧结构保留兼容。 */
-[data-dec-nav-icon]>svg:first-child{display:none}
-[data-dec-nav-icon]>span[aria-hidden="true"]{display:none}
-[data-dec-nav-icon]>span[aria-hidden="true"] svg{display:none}
-[data-dec-nav-icon]::before{content:"";flex:none;width:16px;height:16px;background:currentColor;pointer-events:none;-webkit-mask:var(--dec-nav-icon-mask) center/16px 16px no-repeat;mask:var(--dec-nav-icon-mask) center/16px 16px no-repeat}
+/* 插件页「设置」标签里的摘要入口 */
+.dec-plugin-settings{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);margin-bottom:16px}
+.dec-plugin-settings-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.dec-plugin-settings-title{margin:0;font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dec-plugin-settings-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dec-plugin-settings-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 `
 
 
@@ -385,187 +373,45 @@ window.__ModuleLoader__.load({
       }
     }
 
-    // #region 设置页导航图标
+    // #region 设置页图标与插件页入口
 
     /**
-     * data: URI 里的 SVG 是独立文档，缺 `xmlns` 时浏览器按 HTML 解析、mask 直接失效
-     * （表现为图标整块空白）。官方图标组件的 outermost svg 由浏览器序列化时通常已带
-     * xmlns，但不保证，所以这里兜一层。
-     */
-    function navIconMaskSource(outerHtml) {
-      const source = typeof outerHtml === 'string' ? outerHtml : ''
-      if (source === '') return ''
-      if (source.includes('xmlns=')) return source
-      return source.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-    }
-
-    /**
-     * 0.2.2 起官方图标改成 sprite 壳：组件渲染出的 `<svg>` 只有
-     * `<use href="#dsw-icon-…">`，直接拿 outerHTML 当 mask 会得到一份引用不存在
-     * 符号的独立文档，图标整块空白（用户看到的"设置菜单图标没了"）。
-     * primitives 同时导出 `ICON_SYMBOLS`（符号 id → 完整 SVG 字符串），优先用它
-     * 还原成自包含 SVG；旧线没有这个导出时退回 outerHTML。
-     */
-    function navIconSymbolSource(svg) {
-      if (svg === null || svg === undefined) return ''
-      const declared = typeof svg.getAttribute === 'function' ? svg.getAttribute('data-icon') : null
-      const use = typeof svg.querySelector === 'function' ? svg.querySelector('use') : null
-      const href = use !== null && use !== undefined && typeof use.getAttribute === 'function' ? use.getAttribute('href') : null
-      const key = String(declared || href || '').replace(/^#/u, '')
-      const symbols = primitives?.ICON_SYMBOLS
-      if (key !== '' && symbols !== null && typeof symbols === 'object' && typeof symbols[key] === 'string') {
-        return symbols[key]
-      }
-      return navIconMaskSource(typeof svg.outerHTML === 'string' ? svg.outerHTML : '')
-    }
-
-    /** 官方图标槽的 outlet 标记（`dsh-client-ui-renderer` 的 renderSlot 总会插入）。 */
-    const OFFICIAL_ICON_SELECTOR = '[data-slot="settings.section.icon"]'
-    /** 本插件注册到官方槽的图标自带标记，用于判断"官方槽已经在画我们这一行"。 */
-    const SECTION_ICON_MARK = 'data-dec-section-icon'
-
-    /** @param {any} doc @returns {boolean} */
-    function hasOfficialSectionIcon(doc) {
-      if (doc === null || doc === undefined || typeof doc.querySelector !== 'function') return false
-      try {
-        return doc.querySelector(OFFICIAL_ICON_SELECTOR) !== null || doc.querySelector(`[${SECTION_ICON_MARK}]`) !== null
-      } catch {
-        return false
-      }
-    }
-
-    /**
-     * 注册到官方 `settings.section.icon` 槽（0.2.2-alpha.3 起）的图标组件。
-     * 壳层按 section id 找图标时直接渲染它；旧版本没有这个槽，组件不会被挂载，
-     * DOM 补丁继续兜底。
+     * 注册到官方 `settings.section.icon` 槽的图标组件。
+     * 必须**直接返回图标元素**（与内置 navIcon 同构）：壳层的 `.navIcon` 是 flex 容器，
+     * 外面再包一层 span 会引入继承行高（22px）的行盒，把 16px 图标顶高、与文字错位。
      */
     function ExtraContextSectionIcon(props) {
       const size = typeof props?.size === 'number' ? props.size : 16
       if (typeof IconContextInjectionOutline16 !== 'function') return null
-      return React.createElement(
-        'span',
-        { [SECTION_ICON_MARK]: '' },
-        React.createElement(IconContextInjectionOutline16, { size })
-      )
+      return React.createElement(IconContextInjectionOutline16, { size })
     }
 
     /**
-     * 给设置页导航里本插件那一行换上专属图标。
-     *
-     * 为什么必须自己改 DOM（这是"壳层不给我们图标"的直接后果）：
-     * 1. `settings.section` 的注册选项只有 id/order/label，**没有 icon**；
-     * 2. 壳层 `navIcon(id)` 只给 4 个官方 id 配了图标（models / agent-presets /
-     *    plugins / archived-sessions），其它 id 一律回落 `IconSettingsOutline16`（齿轮）。
-     * 于是「额外上下文」在设置页里显示成齿轮——和"设置"本身撞脸（用户实测反馈）。
-     * 壳层未来若支持在 slot 选项里声明图标，这段补丁就应立刻删掉。
-     *
-     * 手法与 dsh-chat-archive-manager 同款：原 svg 只做占位（CSS 里隐藏），
-     * 图标由 `::before` + mask 画出来，因此配色（选中态/悬停态/深色主题）继续跟随壳层。
-     * 这里比那边更进一步：::before 参与 flex 布局而不做绝对定位，壳层改内边距也不会错位。
-     *
-     * 全部副作用都记在按钮的 dataset/内联样式上并做**引用计数**，返回的清理函数能把
-     * 按钮完整还原成齿轮（多次挂载、面板开关、HMR 都靠它）。任何一步不满足（没有
-     * document、没有模板 svg、壳层结构变了）都静默返回空操作——最差是继续显示齿轮，绝不报错。
+     * 插件页「设置」标签里的摘要入口：只在打开本插件详情时渲染。
+     * 完整设置仍在设置页的分区面板里；`settingsNavigation` 是 rc.1 才有的可选服务，
+     * 缺它时只显示一行提示，不渲染跳转按钮。
      */
-    function patchSettingsNavIcon(doc, sourceSvg, label) {
-      const noop = () => {}
-      if (doc === null || typeof doc !== 'object' || typeof doc.querySelectorAll !== 'function') return noop
-      if (typeof sourceSvg !== 'string' || sourceSvg === '') return noop
-      if (typeof label !== 'string' || label === '') return noop
-
-      const mask = `url("data:image/svg+xml,${encodeURIComponent(sourceSvg)}")`
-      const touched = new Set()
-
-      const mark = () => {
-        for (const button of doc.querySelectorAll('nav button')) {
-          // 官方 `settings.section.icon` 槽接管了这一行：撤销本插件的 DOM 补丁，
-          // 否则会出现「官方图标 + 自定义 mask」两个。检测放在每轮 mark 里，
-          // 所以即使补丁先装、官方槽后渲染，也会在下一刻自动让位。
-          const official = typeof button.querySelector === 'function' ? button.querySelector(OFFICIAL_ICON_SELECTOR) : null
-          if (official !== null) {
-            if (touched.has(button)) {
-              delete button.dataset[NAV_PATCH_FLAG]
-              delete button.dataset[NAV_PATCH_COUNT]
-              button.style.removeProperty(NAV_PATCH_MASK)
-              touched.delete(button)
-            }
-            continue
-          }
-          // 只认文本恰好等于本插件菜单名的那一行：设置页导航里没有别的同名项。
-          if (button.textContent.trim() !== label || touched.has(button)) continue
-          button.dataset[NAV_PATCH_FLAG] = ''
-          button.dataset[NAV_PATCH_COUNT] = String(referenceCount(button.dataset[NAV_PATCH_COUNT]) + 1)
-          button.style.setProperty(NAV_PATCH_MASK, mask)
-          touched.add(button)
-        }
-      }
-
-      mark()
-
-      // 壳层重排导航（例如运行期有插件增删分区）会重建按钮，补丁要跟着补回来。
-      // 只观察 childList/subtree：我们自己改的是属性和内联样式，不会自激。
-      const view = doc.defaultView
-      const Observer = view !== null && typeof view === 'object' && typeof view.MutationObserver === 'function' ? view.MutationObserver : null
-      let observer = null
-      if (Observer !== null && doc.body !== null && doc.body !== undefined) {
-        observer = new Observer(mark)
-        observer.observe(doc.body, { childList: true, subtree: true })
-      }
-
-      return () => {
-        if (observer !== null) observer.disconnect()
-        for (const button of touched) {
-          const remaining = referenceCount(button.dataset[NAV_PATCH_COUNT]) - 1
-          if (remaining > 0) {
-            button.dataset[NAV_PATCH_COUNT] = String(remaining)
-            continue
-          }
-          delete button.dataset[NAV_PATCH_FLAG]
-          delete button.dataset[NAV_PATCH_COUNT]
-          button.style.removeProperty(NAV_PATCH_MASK)
-        }
-        touched.clear()
-      }
-    }
-
-    /**
-     * 从挂载点里的模板元素取图标源码并装上补丁。
-     *
-     * 单独抽出来是为了可测：DOM 结构（模板 → svg → outerHTML）与补丁行为分开验证，
-     * 组件只负责"把 ref 交进来"。
-     */
-    function installNavIconPatch(template, doc) {
-      // 官方 `settings.section.icon` 槽已渲染时直接用官方图标，不再打 DOM 补丁。
-      if (hasOfficialSectionIcon(doc)) return () => {}
-      const svg = template !== null && template !== undefined && typeof template.querySelector === 'function' ? template.querySelector('svg') : null
-      if (svg === null || svg === undefined) return () => {}
-      const source = navIconSymbolSource(svg)
-      if (source === '') return () => {}
-      return patchSettingsNavIcon(doc, source, SECTION_LABEL)
-    }
-
-    /**
-     * 补丁的隐形挂载点，注册在 `settings.action`（随设置面板挂载/卸载，
-     * 因此补丁生命周期与设置面板完全一致，面板关掉就还原）。
-     *
-     * 布局阶段安装：等到 useEffect 就已经画过一帧齿轮，会看到图标闪一下。
-     */
-    function ExtraContextNavIcon() {
-      const templateRef = React.useRef(null)
-
-      // 样式由 apply() 插件级注入（见 installStyles），这里只管打标记。
-      // 曾经的写法是"由分区组件注入样式"，而分区要等用户点开这一行才渲染，
-      // 于是导航里的补丁"标记已打、CSS 未到"，点一下才变对（用户实测反馈）。
-      React.useLayoutEffect(() => {
-        return installNavIconPatch(templateRef.current, typeof document === 'undefined' ? null : document)
-      }, [])
-
-      // 图标取不到（未来构建裁剪掉它）就什么都不渲染：导航继续用壳层齿轮，绝不因补丁报错。
-      if (typeof IconContextInjectionOutline16 !== 'function') return null
+    function ExtraContextPluginSettings(props) {
+      const subject = props?.subject
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== SETTINGS_ENTRY) return null
+      const navigation = typeof props?.getNavigation === 'function' ? props.getNavigation() : undefined
+      const canOpen = navigation !== null && typeof navigation === 'object' && typeof navigation.open === 'function'
+        && typeof props.openSettings === 'function'
       return React.createElement(
         'div',
-        { ref: templateRef, className: 'dec-nav-icon-template', 'aria-hidden': true },
-        React.createElement(IconContextInjectionOutline16, { size: 16 })
+        { className: 'dec-plugin-settings', 'data-dsh-extra-context-settings': '' },
+        React.createElement('div', { className: 'dec-plugin-settings-copy' },
+          React.createElement('div', { className: 'dec-plugin-settings-title' }, SECTION_LABEL),
+          React.createElement('div', { className: 'dec-plugin-settings-desc' },
+            '为所有会话、子代理与 workflow 子步骤统一附加的说明和上下文，支持多条规则、排序、启停与实时预览。'),
+          canOpen ? null : React.createElement('div', { className: 'dec-plugin-settings-hint' },
+            '完整设置在「设置 → 额外上下文」中打开。')),
+        canOpen ? React.createElement(Button, {
+          variant: 'outline',
+          size: 'sm',
+          onClick: () => { props.openSettings() }
+        }, '打开完整设置') : null
       )
     }
 
@@ -1304,13 +1150,30 @@ window.__ModuleLoader__.load({
         id: 'extra-context',
         order: SECTION_ORDER
       }, ExtraContextSectionIcon))
-      // 导航图标补丁的挂载点。落在设置面板 header 的动作区，面板一开就存在，
-      // 面板关闭即随插件 fiber 卸载并还原图标（见 patchSettingsNavIcon）。
-      ctx.slots.inject('settings.action', () => ctx.slots.register({
-        name: 'settings.action',
-        id: 'extra-context-nav-icon',
-        order: SECTION_ORDER
-      }, ExtraContextNavIcon))
+      ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+        name: 'plugins.bundle.settings',
+        id: 'dsh-extra-context/plugin-settings',
+        order: 20,
+        inject: () => ({
+          getNavigation: () => {
+            try {
+              return typeof ctx.get === 'function' ? ctx.get('settingsNavigation') : undefined
+            } catch {
+              return undefined
+            }
+          },
+          openSettings: () => {
+            try {
+              const navigation = typeof ctx.get === 'function' ? ctx.get('settingsNavigation') : undefined
+              if (navigation !== null && typeof navigation === 'object' && typeof navigation.open === 'function') {
+                navigation.open({ section: 'extra-context' })
+              }
+            } catch {
+              // 跳转失败不影响设置页本身
+            }
+          }
+        })
+      }, ExtraContextPluginSettings))
     }
 
     exports.inject = inject
@@ -1329,11 +1192,7 @@ window.__ModuleLoader__.load({
       characterCount,
       // 接线断言要用：设置页真正的面板组件（测试用例验证它确实被错误边界包住）
       ExtraContextSection,
-      // 导航图标补丁：DOM 在浏览器里，测试只能用注入的假 document / 假模板驱动这几个函数
-      navIconMaskSource,
-      navIconSymbolSource,
-      patchSettingsNavIcon,
-      installNavIconPatch,
+      ExtraContextPluginSettings,
       resolveTimerService
     })
 

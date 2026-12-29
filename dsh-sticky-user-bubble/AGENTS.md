@@ -21,9 +21,10 @@
 
 - 开关落在设置 → 通用：`settings.general.item`（list / root）注册 `id: dsh-sticky-user-bubble/preference`、`order: 120`、`locale: dsh-sticky-user-bubble`。插件行一律 ≥ 100（内置 current-version 已是 100，auto-load-history 占 110），不要插进内置行之间。
 - 控件是官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch`（36×20、`aria-checked` 驱动配色）；行样式复刻通用行 `.dshsub_row/rowText/title/desc`，`<style>` 打 `data-plugin` 与 `data-plugin-css` 并随 `ctx.effect` 卸载。插件不写控件样式。
+- 插件页「设置」标签里也注册同一个开关：`plugins.bundle.settings`（id `dsh-sticky-user-bubble/preference`，order 10），`subject.kind === 'bundle' && subject.pkg.name === 'dsh-sticky-user-bubble'` 时才渲染；与通用行共享同一 preference store 与偏好键。
 - 偏好键 `localStorage['dsh-sticky-user-bubble.enabled']`，默认 `true`；只有显式 `false`/`off`/`0` 才关闭，未知值回落默认。`storage` 事件让多标签页同步；localStorage 不可用或写入被拒时保留内存值，刷新回到默认。
 - **关闭语义是「零副作用」**：`shell.overlay` entry 返回 `null`（layer/host 不渲染），测量 effect 直接返回，不绑定 Session/Chat，也不注册 scroll、ResizeObserver、MutationObserver、字体与窗口监听；重新打开后按当前滚动位置恢复。
-- 设置行依赖 `settings.general.item` 声明与 `locale` 服务：二者缺失时该行静默不出现（注册回调不触发、不报错），功能仍按默认开启运行——升级时与其它 slot 一起复核。
+- 设置行（通用行与插件页入口）依赖 `settings.general.item` / `plugins.bundle.settings` 声明与 `locale` 服务：二者缺失时该行静默不出现（注册回调不触发、不报错），功能仍按默认开启运行——升级时与其它 slot 一起复核。
 
 ## 快照与消息归组
 
@@ -94,6 +95,8 @@ clone 的 hover/focus 意图存在 effect 级 `cloneStateRef.current`（`{ updat
 切换 current session 会重建 effect；cleanup 必须移除 listener、断开三个 mutation observer 与 resize observer、取消 frame/timeout、移除 font/viewport listener、清空 `cloneStateRef` 与 clone host。普通测量不写 `scrollTop`，只有用户显式激活固定气泡时才写入目标滚动位置。
 
 ## 兼容发布线
+
+**`2026-12-29` 插件页迭代（未发布）**：新增 `icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`；新增 `plugins.bundle.settings` 入口复用同一个开关与偏好存储；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。单测 34/34、`publish:check` 通过。
 
 **`0.4.0-rc.1`（2026-12-28，同线例行）**：兼容线保持 `>=0.4.0-alpha.1 <0.4.1`，逐版本补验 `0.4.0-rc.1`。静态 diff：`use-chat-scroll.ts` 把 `data-conversation-overscroll`/`data-conversation-scroll-anchor` 移到 `[data-conversation-scroll]` 上；`ChatNodeSeat` 把 `data-chat-steering-batch` 移到外层 wrapper 并新增 `data-chat-empty`，本插件只读 `[data-chat-anchor-key]`/`data-chat-flow-key`/kind；会话面板新增 `data-session-panel-reserve`/`moving`，docked 时给 scrollport 增加 `padding-inline-end` 预留；`[data-chat-flow]`、`[data-composer-seat]`、`aside[data-session-panel]`、`shell.overlay`、`uiConversation`/`sessions` 与 `data-ref-chip` 仍在。业务代码未改。单测 34/34、`publish:check` 通过；隔离 rc.1 长会话 133 行：1512×900 下 docked 面板使 scrollport 右侧预留 259.48px，clone `state=ready` 于 x604/y92、554×64、无遮挡；1000×700 下 overlay 面板（x705/y88、280×158）使 clone 左移到 x220、`occlusion=shifted` 且可见；控制台只有核心 `changes.summary` 一次 404，无 JS 异常。**未覆盖**：固定夹具的四档视口 × 两场景六项几何矩阵与 hover 展开上限未逐项重测。
 

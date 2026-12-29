@@ -6,6 +6,8 @@
 
 纯客户端插件：工作区在侧边栏收起时，在标题行尾显示该工作区最值得注意的会话状态（等待处理 / 进行中 / 已完成待查看）。Host 半体（`lib/index.js`）只做版本门，功能全部在 `client.js`。
 
+
+**`2026-12-29` 插件页迭代（未发布）**：新增 `icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`；新增 `localStorage['dsh-workspace-running-indicator.enabled']` 偏好（默认 `true`），提供两处同一份偏好的开关：`settings.general.item`（id `dsh-workspace-running-indicator/preference`、order 130，位于「设置 → 通用 → 常规」分组，排在 auto-load-history 110 与 sticky-user-bubble 120 之后）与 `plugins.bundle.settings`（插件页组合包「设置」标签，仅在 bundle subject 匹配本包时渲染）；关闭后清空所有指示器、恢复后重新计算。`inject` 增加 `slots`；client bundle 现在 require `react` 与 `@deepseek-ai/dsh-client-ui-primitives`（官方 `Switch`），`dsh.client.inject` 声明 `@deepseek-ai/dsh-client-ui-plugin-manager` 与 `@deepseek-ai/dsh-client-ui-settings-general`（声明 `settings.general.item` 的包）。单测 27/27、`publish:check` 通过。
 ## 为什么只能做 DOM 补丁
 
 DSH `0.2.3-alpha.2` 的 `sidebar.workspaces` slot 只声明了 5 个子 slot，**全部作用于会话行**：

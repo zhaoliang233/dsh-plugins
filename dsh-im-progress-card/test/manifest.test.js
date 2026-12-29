@@ -29,7 +29,15 @@ test('manifest declares a publishable Host-only bundle', () => {
   assert.equal(manifest.exports['./cordis.patch.yml'], './cordis.patch.yml')
   assert.equal(manifest.exports['./guard'], undefined)
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-  assert.equal(manifest.dsh.client, undefined)
+  assert.deepEqual(manifest.dsh.client, {
+    platform: 'web',
+    inject: [
+      '@deepseek-ai/dsh-client-ui-settings-general',
+      '@deepseek-ai/dsh-client-ui-settings',
+      '@deepseek-ai/dsh-client-ui-plugin-manager'
+    ]
+  })
+  assert.equal(manifest.exports['./client'], './client.js')
   assert.equal(manifest.repository.url, 'git+https://github.com/zhaoliang233/dsh-plugins.git')
   assert.equal(manifest.repository.directory, 'dsh-im-progress-card')
   assert.equal(manifest.scripts.prepublishOnly, 'npm run publish:check')

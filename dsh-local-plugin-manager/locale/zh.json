@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "本地插件管理",
+    "description": "设置页的「插件开发」分区：列出当前 web profile 中以 link: 挂载的本地源码插件，查看源码路径与 loader 行，并快速启停或移除。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

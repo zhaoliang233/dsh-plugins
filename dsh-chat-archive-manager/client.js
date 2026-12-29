@@ -32,28 +32,7 @@ window.__ModuleLoader__.load({
     const IconSearchOutline16 = iconOf('IconSearchOutlineRegular', 'IconSearchOutlineMedium', 'IconSearchOutline16')
     const IconTrashOutline16 = iconOf('IconTrashOutlineRegular', 'IconTrashOutlineMedium', 'IconTrashOutline16')
     const IconTriangleRightFill14 = iconOf('IconTriangleRightFillRegular', 'IconTriangleRightFillMedium', 'IconTriangleRightFill14')
-    const { Modal } = primitives
-
-    /**
-     * 0.2.2 起官方图标是 sprite 壳：组件渲染出的 `<svg>` 只有
-     * `<use href="#dsw-icon-…">`，直接拿 outerHTML 当 mask 会得到一份引用不存在
-     * 符号的独立文档，图标整块空白。`ICON_SYMBOLS` 提供符号 id → 完整 SVG 的映射，
-     * 优先用它还原自包含 SVG；旧线没有这个导出时退回 outerHTML（并补 xmlns）。
-     */
-    function selfContainedNavIcon(svg) {
-      if (svg === null || svg === undefined) return ''
-      const declared = typeof svg.getAttribute === 'function' ? svg.getAttribute('data-icon') : null
-      const use = typeof svg.querySelector === 'function' ? svg.querySelector('use') : null
-      const href = use !== null && use !== undefined && typeof use.getAttribute === 'function' ? use.getAttribute('href') : null
-      const key = String(declared || href || '').replace(/^#/u, '')
-      const symbols = primitives?.ICON_SYMBOLS
-      if (key !== '' && symbols !== null && typeof symbols === 'object' && typeof symbols[key] === 'string') {
-        return symbols[key]
-      }
-      const outer = typeof svg.outerHTML === 'string' ? svg.outerHTML : ''
-      if (outer === '') return ''
-      return outer.includes('xmlns=') ? outer : outer.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')
-    }
+    const { Button, Modal } = primitives
 
     const STATUS_PATH = '/dsh-chat-archive-manager/status'
     const DELETE_PATH = '/dsh-chat-archive-manager/delete'
@@ -61,7 +40,7 @@ window.__ModuleLoader__.load({
     const CLIENT_HEADER = 'x-dsh-chat-archive-manager-client'
     const STYLE_ID = 'dsh-chat-archive-manager-style'
     const UNGROUPED_TITLE = '未分组'
-    /** Settings navigation label and page heading; the nav-icon patch matches this exact text. */
+    /** Settings navigation label and page heading. */
     const SECTION_TITLE = '归档管理'
     /**
      * 设置分区 order。DSH `0.2.2-alpha.2` 自带分区是
@@ -73,8 +52,6 @@ window.__ModuleLoader__.load({
      * default-tuner 120 / mcp-console 130 / 本包 140。
      */
     const SECTION_ORDER = 140
-    /** 导航图标补丁的挂载点与本分区同号（动作区里只有壳层的 open-document 在 0）。 */
-    const NAV_ICON_ORDER = SECTION_ORDER
     const BATCH_CONFIRM_THRESHOLD = 50
     const DAY_MS = 24 * 60 * 60 * 1000
     /**
@@ -97,12 +74,12 @@ window.__ModuleLoader__.load({
     const inject = ['workspaces', 'sessions', 'slots']
 
     const styleText = `
-.dac-nav-icon-template{display:none}
-[data-dac-archive-nav]{position:relative}
-/* 0.2.2-alpha.3 起壳层把原图标包进 <span aria-hidden>：隐藏内部的 svg，包装层保留占位（::before 是绝对定位的）。 */
-[data-dac-archive-nav]>svg:first-child{opacity:0}
-[data-dac-archive-nav]>span[aria-hidden="true"] svg{opacity:0}
-[data-dac-archive-nav]::before{content:"";position:absolute;left:12px;top:50%;width:16px;height:16px;transform:translateY(-50%);background:currentColor;pointer-events:none;-webkit-mask:var(--dac-archive-nav-mask) center/16px 16px no-repeat;mask:var(--dac-archive-nav-mask) center/16px 16px no-repeat}
+/* 插件页「设置」标签里的摘要入口 */
+.dac-plugin-settings{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);margin-bottom:16px}
+.dac-plugin-settings-copy{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.dac-plugin-settings-title{margin:0;font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dac-plugin-settings-desc{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
+.dac-plugin-settings-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
 [data-dac-native-archive-hidden]{display:none!important}
 .dac-section{width:100%;max-width:720px;color:var(--dsw-alias-label-primary);display:flex;flex-direction:column;gap:12px}
 .dac-section-heading{display:flex;align-items:baseline;gap:8px;min-width:0;min-height:24px}
@@ -638,84 +615,41 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * 注册到官方 `settings.section.icon` 槽（0.2.2-alpha.3 起）的图标组件：
-     * 壳层按 section id 匹配后直接渲染它。旧版本没有这个槽，组件不会被挂载，
-     * `ArchiveNavIconMarker` 的 DOM 补丁继续兜底。
+     * 注册到官方 `settings.section.icon` 槽的图标组件：壳层按 section id 匹配后直接渲染它。
+     * 必须**直接返回图标元素**（与内置 navIcon 同构）：壳层 `.navIcon` 是 flex 容器，
+     * 外面再包一层 span 会引入继承行高（22px）的行盒，把 16px 图标顶高、与文字错位。
      */
     function ArchiveSectionIcon(props) {
       const size = typeof props?.size === 'number' ? props.size : 16
-      return React.createElement(
-        'span',
-        { 'data-dac-section-icon': '' },
-        React.createElement(IconArchiveOutline20, { size })
-      )
+      return React.createElement(IconArchiveOutline20, { size })
     }
 
-    function ArchiveNavIconMarker() {
-      const templateRef = React.useRef(null)
-      React.useLayoutEffect(() => {
-        if (typeof document === 'undefined' || typeof window === 'undefined') return undefined
-        const svg = templateRef.current?.querySelector?.('svg')
-        if (svg === null || svg === undefined) return undefined
-        const source = selfContainedNavIcon(svg)
-        if (source === '') return undefined
-        const mask = `url("data:image/svg+xml,${encodeURIComponent(source)}")`
-        const touched = new Set()
-
-        const mark = () => {
-          for (const button of document.querySelectorAll('nav button')) {
-            // 官方 `settings.section.icon` 槽接管这一行后撤销 DOM 补丁，避免两个图标。
-            // 每轮 mark 都检查，因此即使补丁先装、官方槽后渲染也会自动让位。
-            const official = typeof button.querySelector === 'function'
-              ? button.querySelector('[data-slot="settings.section.icon"]')
-              : null
-            if (official !== null) {
-              if (touched.has(button)) {
-                delete button.dataset.dacArchiveNav
-                delete button.dataset.dacArchiveNavReferences
-                button.style.removeProperty('--dac-archive-nav-mask')
-                touched.delete(button)
-              }
-              continue
-            }
-            if (button.textContent.trim() !== SECTION_TITLE || touched.has(button)) continue
-            const parsedReferences = Number(button.dataset.dacArchiveNavReferences)
-            const references = Number.isSafeInteger(parsedReferences) && parsedReferences >= 0
-              ? parsedReferences
-              : 0
-            button.dataset.dacArchiveNav = ''
-            button.dataset.dacArchiveNavReferences = String(references + 1)
-            button.style.setProperty('--dac-archive-nav-mask', mask)
-            touched.add(button)
-          }
-        }
-
-        mark()
-        const observer = typeof window.MutationObserver === 'function'
-          ? new window.MutationObserver(mark)
-          : undefined
-        observer?.observe(document.body, { childList: true, subtree: true })
-
-        return () => {
-          observer?.disconnect()
-          for (const button of touched) {
-            const current = Number(button.dataset.dacArchiveNavReferences)
-            const remaining = Number.isSafeInteger(current) && current > 0 ? current - 1 : 0
-            if (remaining > 0) {
-              button.dataset.dacArchiveNavReferences = String(remaining)
-              continue
-            }
-            delete button.dataset.dacArchiveNav
-            delete button.dataset.dacArchiveNavReferences
-            button.style.removeProperty('--dac-archive-nav-mask')
-          }
-        }
-      }, [])
-
+    /**
+     * 插件页「设置」标签里的摘要入口：只在打开本插件详情时渲染。
+     * 完整设置在设置页的归档管理分区里；`settingsNavigation` 是 rc.1 才有的可选服务，
+     * 缺它时只显示一行提示，不渲染跳转按钮。
+     */
+    function ArchivePluginSettings(props) {
+      const subject = props?.subject
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== 'dsh-chat-archive-manager') return null
+      const navigation = typeof props?.getNavigation === 'function' ? props.getNavigation() : undefined
+      const canOpen = navigation !== null && typeof navigation === 'object' && typeof navigation.open === 'function'
+        && typeof props.openSettings === 'function'
       return React.createElement(
         'div',
-        { ref: templateRef, className: 'dac-nav-icon-template', 'aria-hidden': true },
-        React.createElement(IconArchiveOutline20, { size: 16 })
+        { className: 'dac-plugin-settings', 'data-dsh-chat-archive-manager-settings': '' },
+        React.createElement('div', { className: 'dac-plugin-settings-copy' },
+          React.createElement('div', { className: 'dac-plugin-settings-title' }, SECTION_TITLE),
+          React.createElement('div', { className: 'dac-plugin-settings-desc' },
+            '按工作区分组管理已归档的聊天：搜索、排序、单条恢复、可撤销的批量归档与需二次确认的永久删除。'),
+          canOpen ? null : React.createElement('div', { className: 'dac-plugin-settings-hint' },
+            '完整设置在「设置 → 归档管理」中打开。')),
+        canOpen ? React.createElement(Button, {
+          variant: 'outline',
+          size: 'sm',
+          onClick: () => { props.openSettings() }
+        }, '打开归档管理') : null
       )
     }
 
@@ -1544,18 +1478,36 @@ window.__ModuleLoader__.load({
         order: SECTION_ORDER,
         label: SECTION_TITLE
       }, ArchiveSettingsSection))
-      // 官方图标槽（0.2.2-alpha.3 起）：同 id 注册即可替换图标；旧壳层没有该槽，
-      // 回调不会触发，下面的 DOM 补丁继续兜底。
+      // 官方图标槽（0.2.2-alpha.3 起）：同 id 注册即可替换图标。
       ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
         name: 'settings.section.icon',
         id: 'archived-chats',
         order: SECTION_ORDER
       }, ArchiveSectionIcon))
-      ctx.slots.inject('settings.action', () => ctx.slots.register({
-        name: 'settings.action',
-        id: 'dsh-chat-archive-manager.nav-icon',
-        order: NAV_ICON_ORDER
-      }, ArchiveNavIconMarker))
+      ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+        name: 'plugins.bundle.settings',
+        id: 'dsh-chat-archive-manager/plugin-settings',
+        order: 20,
+        inject: () => ({
+          getNavigation: () => {
+            try {
+              return typeof ctx.get === 'function' ? ctx.get('settingsNavigation') : undefined
+            } catch {
+              return undefined
+            }
+          },
+          openSettings: () => {
+            try {
+              const navigation = typeof ctx.get === 'function' ? ctx.get('settingsNavigation') : undefined
+              if (navigation !== null && typeof navigation === 'object' && typeof navigation.open === 'function') {
+                navigation.open({ section: 'archived-chats' })
+              }
+            } catch {
+              // 跳转失败不影响设置页本身
+            }
+          }
+        })
+      }, ArchivePluginSettings))
 
       void loadStatus().catch((error) => {
         if (!disposed) console.warn('archived chats status unavailable:', error)

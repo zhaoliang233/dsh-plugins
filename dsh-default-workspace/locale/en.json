@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "General workspace",
+    "description": "Creates a protected, pinned General workspace for non-project sessions and adds a New general session entry at the bottom of the sidebar; the managed workspace cannot be renamed, deleted, or reordered.",
+    "detail": "docs/DETAIL.md"
+  }
+}

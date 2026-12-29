@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Sticky user bubble",
+    "description": "Pins the current user bubble at the top of the reading pane once it scrolls fully out of view; click to return to the message. Steps aside for the session panel and can be turned off in Settings > General.",
+    "detail": "docs/DETAIL.md"
+  }
+}

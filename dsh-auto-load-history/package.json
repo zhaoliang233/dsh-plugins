@@ -1,6 +1,6 @@
 {
   "name": "dsh-auto-load-history",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/zhaoliang233/dsh-plugins.git",
@@ -15,6 +15,8 @@
     ".": "./lib/index.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "dshCompatibility": {
@@ -37,7 +39,8 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-settings-general"
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },
@@ -45,10 +48,13 @@
     "lib",
     "client.js",
     "cordis.patch.yml",
+    "locale",
     "README.md",
     "CHANGELOG.md",
     "PUBLISHING.md",
-    "LICENSE"
+    "LICENSE",
+    "icon.svg",
+    "docs"
   ],
   "scripts": {
     "check": "node --check lib/index.js && node --check client.js && node --check scripts/check-pack.js && bash -n install.sh && bash -n uninstall.sh",

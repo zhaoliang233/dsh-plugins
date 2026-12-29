@@ -10,6 +10,10 @@ window.__ModuleLoader__.load({
     var exports = module.exports
     Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' })
 
+    const React = require('react')
+    const primitives = require('@deepseek-ai/dsh-client-ui-primitives')
+    const Switch = typeof primitives?.Switch === 'function' ? primitives.Switch : () => null
+
     const PLUGIN_ID = 'dsh-workspace-running-indicator'
     // 工作区标题行的稳定契约：role=treeitem + data-row-key="workspace:<key>"。
     // 同一棵树里的会话行是 "session:<id>"，空态行是 "empty"，所以前缀过滤足够精确。
@@ -20,6 +24,8 @@ window.__ModuleLoader__.load({
     const EMPTY_WORKSPACE_KEY = ''
     const STATE_ATTRIBUTE = 'data-dsh-workspace-state'
     const STATE_SELECTOR = `[${STATE_ATTRIBUTE}]`
+    const STORAGE_KEY = `${PLUGIN_ID}.enabled`
+    const DEFAULT_ENABLED = true
     const STYLE_SELECTOR = `style[data-plugin="${PLUGIN_ID}"]`
     const SVG_NAMESPACE = 'http://www.w3.org/2000/svg'
     const ONGOING = 'ongoing'
@@ -93,7 +99,11 @@ window.__ModuleLoader__.load({
       '  ' + STATE_SELECTOR + '[data-state="ongoing"] [data-part="motion"],',
       '  ' + STATE_SELECTOR + '[data-state="ongoing"] [data-part="arc"] { animation: none; }',
       '  ' + STATE_SELECTOR + '[data-state="ongoing"] [data-part="arc"] { stroke-dasharray: 18 150; stroke-dashoffset: -3; }',
-      '}'
+      '}',
+      '.dsh-wri-settings{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+      '.dsh-wri-settings-text{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;padding-right:48px}',
+      '.dsh-wri-settings-title{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}',
+      '.dsh-wri-settings-desc{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}'
     ].join('\n')
 
     /** 读一个 DOM 属性；节点不支持时按「缺失」处理，让调用方 fail closed。 */
@@ -395,6 +405,104 @@ window.__ModuleLoader__.load({
       return schedule
     }
 
+    function parseStoredEnabled(raw) {
+      if (raw === null || raw === undefined) return DEFAULT_ENABLED
+      const normalized = String(raw).trim().toLowerCase()
+      if (normalized === 'false' || normalized === 'off' || normalized === '0') return false
+      if (normalized === 'true' || normalized === 'on' || normalized === '1') return true
+      return DEFAULT_ENABLED
+    }
+
+    function resolveStorage() {
+      try {
+        if (typeof localStorage === 'undefined' || localStorage === null) return null
+        return localStorage
+      } catch {
+        return null
+      }
+    }
+
+    function readEnabled(storage) {
+      if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return DEFAULT_ENABLED
+      try {
+        return parseStoredEnabled(storage.getItem(STORAGE_KEY))
+      } catch {
+        return DEFAULT_ENABLED
+      }
+    }
+
+    function writeEnabled(storage, value) {
+      if (storage === null || storage === undefined || typeof storage.setItem !== 'function') return
+      try {
+        storage.setItem(STORAGE_KEY, value ? 'true' : 'false')
+      } catch {
+        // 写入被拒时保留内存值
+      }
+    }
+
+    function createPreferenceStore(storage) {
+      let enabled = readEnabled(storage)
+      const listeners = new Set()
+      const publish = () => {
+        for (const listener of [...listeners]) listener()
+      }
+      return {
+        get: () => enabled,
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        set: (next) => {
+          const value = next === true
+          if (value === enabled) return
+          enabled = value
+          writeEnabled(storage, value)
+          publish()
+        },
+        reload: () => {
+          const next = readEnabled(storage)
+          if (next === enabled) return
+          enabled = next
+          publish()
+        }
+      }
+    }
+
+    /** 开关行的内容：设置 → 通用的常规分类与插件页「设置」标签共用。 */
+    function runningIndicatorRowContent(props) {
+      const enabled = React.useSyncExternalStore(props.subscribeEnabled, props.getEnabled, props.getEnabled)
+      return [
+        React.createElement('div', { className: 'dsh-wri-settings-text' },
+          React.createElement('div', { className: 'dsh-wri-settings-title' }, '工作区运行指示'),
+          React.createElement('div', { className: 'dsh-wri-settings-desc' },
+            '工作区收起后，在标题行尾显示其下最高优先级的会话状态（等待处理 > 进行中 > 已完成待查看）。')),
+        React.createElement(Switch, {
+          checked: enabled,
+          label: '工作区运行指示',
+          onChange: (next) => { props.setEnabled(next) }
+        })
+      ]
+    }
+
+    /** 设置 → 通用 → 常规 里的开关行（位于内置项与其它插件通用行之后）。 */
+    function RunningIndicatorGeneralRow(props) {
+      return React.createElement('div', {
+        className: 'dsh-wri-settings',
+        'data-dsh-workspace-running-indicator-row': ''
+      }, ...runningIndicatorRowContent(props))
+    }
+
+    /** 插件页「设置」标签里的开关：只在本插件详情渲染。 */
+    function RunningIndicatorPluginSettings(props) {
+      const subject = props?.subject
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PLUGIN_ID) return null
+      return React.createElement('div', {
+        className: 'dsh-wri-settings',
+        'data-dsh-workspace-running-indicator-settings': ''
+      }, ...runningIndicatorRowContent(props))
+    }
+
     function hasSnapshotSource(source) {
       return source !== null
         && typeof source === 'object'
@@ -402,7 +510,7 @@ window.__ModuleLoader__.load({
         && typeof source.subscribe === 'function'
     }
 
-    const inject = ['sessions', 'workspaces']
+    const inject = ['sessions', 'workspaces', 'slots']
 
     function apply(ctx) {
       const doc = globalThis.document
@@ -418,7 +526,12 @@ window.__ModuleLoader__.load({
       // uiSession 是可选增强：用动态注入，等它在 apply 之后才就绪时也能自动接上；
       // 拿不到时只显示「进行中」，其余状态静默缺席。
       let statuses
+      const preference = createPreferenceStore(resolveStorage())
       const schedule = createScheduler(() => {
+        if (preference.get() === false) {
+          clearIndicators(doc)
+          return
+        }
         syncIndicators(doc, workspaceStates(workspaceList.getSnapshot(), sessionList.getSnapshot(), statuses))
       })
 
@@ -436,16 +549,49 @@ window.__ModuleLoader__.load({
         })
         const unsubscribeSessions = sessionList.subscribe(schedule)
         const unsubscribeWorkspaces = workspaceList.subscribe(schedule)
+        const unsubscribePreference = preference.subscribe(schedule)
+        const view = typeof window === 'undefined' ? undefined : window
+        const storageListener = (event) => {
+          if (event === null || event === undefined || event.key !== STORAGE_KEY) return
+          preference.reload()
+        }
+        if (view !== null && view !== undefined && typeof view.addEventListener === 'function') {
+          view.addEventListener('storage', storageListener)
+        }
         schedule()
         return () => {
           if (typeof unsubscribeSessions === 'function') unsubscribeSessions()
           if (typeof unsubscribeWorkspaces === 'function') unsubscribeWorkspaces()
+          if (typeof unsubscribePreference === 'function') unsubscribePreference()
+          if (view !== null && view !== undefined && typeof view.removeEventListener === 'function') {
+            view.removeEventListener('storage', storageListener)
+          }
           observer?.disconnect()
           schedule.cancel()
           clearIndicators(doc)
           removeStyle()
         }
       }, 'workspace state indicator')
+
+      if (ctx.slots !== null && typeof ctx.slots === 'object' && typeof ctx.slots.inject === 'function') {
+        const preferenceFace = () => ({
+          getEnabled: preference.get,
+          subscribeEnabled: preference.subscribe,
+          setEnabled: preference.set
+        })
+        ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+          name: 'settings.general.item',
+          id: 'dsh-workspace-running-indicator/preference',
+          order: 130,
+          inject: preferenceFace
+        }, RunningIndicatorGeneralRow))
+        ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+          name: 'plugins.bundle.settings',
+          id: 'dsh-workspace-running-indicator/plugin-settings',
+          order: 20,
+          inject: preferenceFace
+        }, RunningIndicatorPluginSettings))
+      }
 
       if (typeof ctx.inject === 'function') {
         // 关联服务键使用冒号；属性访问仍是 inner.uiSession.sessionStatus。
@@ -484,6 +630,10 @@ window.__ModuleLoader__.load({
       createScheduler,
       ensureStyle,
       findIndicator,
+      RunningIndicatorGeneralRow,
+      RunningIndicatorPluginSettings,
+      createPreferenceStore,
+      parseStoredEnabled,
       isCollapsedRow,
       runningChildCount,
       sessionState,

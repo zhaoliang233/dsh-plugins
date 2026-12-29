@@ -39,7 +39,7 @@ dsh plugin --profile web remove dsh-im-progress-card
 
 ## 配置
 
-插件行（[cordis.patch.yml](cordis.patch.yml)）的可配置项：
+打开「设置 → IM 执行进度卡片」，或「插件 → 已安装 → IM 执行进度卡片 → 包含的组件 → 配置」，两处是同一个表单，可以直接编辑并保存下面的字段（保存后热生效，无需重启）。也可以直接改插件行（[cordis.patch.yml](cordis.patch.yml)）里的同名配置项：
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |

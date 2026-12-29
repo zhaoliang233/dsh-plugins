@@ -1,5 +1,7 @@
 # dsh-default-workspace 技术说明
 
+**`2026-12-29` 插件页迭代（未发布）**：新增 `icon.svg`、`meta.detail` + `docs/DETAIL.md`/`DETAIL.zh.md`；新增 `plugins.bundle.settings` 受管工作区状态区块（复用已有 `/dsh-default-workspace/status`，显示受管目录；仅在 bundle subject 匹配本包时渲染）；`dsh.client.inject` 增加 `@deepseek-ai/dsh-client-ui-plugin-manager`。单测 20/20、`publish:check` 通过。
+
 ## 目标
 
 以独立双面插件为 DSH Web 提供受管的“通用会话”默认 Workspace（`$DSH_HOME/workspaces/default`），并通过独立侧边栏入口显式创建通用会话；不修改 DSH 源码或已安装的 `@deepseek-ai/*` 包。

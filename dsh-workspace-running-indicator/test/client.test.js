@@ -13,9 +13,11 @@ globalThis.window = {
 
 await import('../client.js')
 
-// 客户端 bundle 不 require 任何平台模块；一旦它开始依赖别的包，这个 require 会立刻报错，
+// 客户端 bundle 只 require React 与官方 primitives；其它任何包都应让这个 require 报错，
 // 提醒测试也要跟着更新依赖声明。
 const client = definition.factory((name) => {
+  if (name === 'react') return { createElement: () => null, useSyncExternalStore: (subscribe, get) => get() }
+  if (name === '@deepseek-ai/dsh-client-ui-primitives') return { Switch: () => null }
   throw new Error(`unexpected require: ${name}`)
 })
 
@@ -138,7 +140,7 @@ class FakeDocument {
 
 test('the bundle registers itself under the published package id', () => {
   assert.equal(definition.id, 'dsh-workspace-running-indicator')
-  assert.deepEqual(client.inject, ['sessions', 'workspaces'])
+  assert.deepEqual(client.inject, ['sessions', 'workspaces', 'slots'])
   assert.equal(typeof client.apply, 'function')
 })
 
@@ -550,6 +552,80 @@ test('a uiSession that arrives after apply upgrades the indicator', async () => 
     await delay(50)
     assert.equal(findIndicator(row).getAttribute('data-state'), DONE, 'its subscription drives further updates')
   } finally {
+    globalThis.document = previousDocument
+  }
+})
+
+test('插件页设置里可以关闭运行指示：同一份 localStorage 偏好，只在本插件详情渲染', () => {
+  const stored = new Map()
+  const previousStorage = globalThis.localStorage
+  const previousDocument = globalThis.document
+  globalThis.localStorage = {
+    getItem: (key) => stored.has(key) ? stored.get(key) : null,
+    setItem: (key, value) => { stored.set(key, String(value)) }
+  }
+  globalThis.document = new FakeDocument([])
+  try {
+    const Switch = (props) => ({ type: 'Switch', props: props || {} })
+    const React = {
+      createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+      useSyncExternalStore: (subscribe, get) => get()
+    }
+    const plugin = definition.factory((name) => {
+      if (name === 'react') return React
+      if (name === '@deepseek-ai/dsh-client-ui-primitives') return { Switch }
+      throw new Error(`unexpected require: ${name}`)
+    })
+    const registrations = []
+    const sessionList = { getSnapshot: () => ({ ids: [], byId: {} }), subscribe: () => () => {} }
+    const workspaceList = { getSnapshot: () => ({ items: [], archivedSessionIds: [] }), subscribe: () => () => {} }
+    const ctx = {
+      effect(fn) { return fn() },
+      get(name) {
+        if (name === 'sessions') return { list: sessionList }
+        if (name === 'workspaces') return { list: workspaceList }
+        return undefined
+      },
+      slots: {
+        inject(_name, factory) { factory(); return () => {} },
+        register(options, component) { registrations.push({ options, component }); return () => {} }
+      }
+    }
+    plugin.apply(ctx)
+    const general = registrations.find((item) => item.options.name === 'settings.general.item')
+    assert.notEqual(general, undefined, '必须注册 settings.general.item（设置 → 通用 → 常规）')
+    assert.equal(general.options.id, 'dsh-workspace-running-indicator/preference')
+    assert.equal(general.options.order, 130, '通用行排在 DSH 内置项（最大 100）与 110/120 两个插件行之后')
+    const generalFace = general.options.inject()
+    const generalTree = general.component(generalFace)
+    assert.equal(generalTree.props['data-dsh-workspace-running-indicator-row'], '')
+    assert.equal(generalTree.children[0].children[0].children[0], '工作区运行指示')
+    const generalControl = generalTree.children[1]
+    assert.equal(generalControl.type, Switch)
+    assert.equal(generalControl.props.checked, true)
+
+    const entry = registrations.find((item) => item.options.name === 'plugins.bundle.settings')
+    assert.notEqual(entry, undefined, '必须注册 plugins.bundle.settings')
+    assert.equal(entry.options.id, 'dsh-workspace-running-indicator/plugin-settings')
+    const face = entry.options.inject()
+    assert.equal(entry.component({ subject: { kind: 'bundle', pkg: { name: 'other' } }, ...face }), null)
+    assert.equal(entry.component({ subject: { kind: 'item', id: 'x' }, ...face }), null)
+    const tree = entry.component({ subject: { kind: 'bundle', pkg: { name: 'dsh-workspace-running-indicator' } }, ...face })
+    assert.equal(tree.props['data-dsh-workspace-running-indicator-settings'], '')
+    const control = tree.children[1]
+    assert.equal(control.type, Switch)
+    assert.equal(control.props.checked, true)
+    control.props.onChange(false)
+    assert.equal(face.getEnabled(), false)
+    assert.equal(generalFace.getEnabled(), false, '插件页开关与通用设置行共享同一份偏好')
+    assert.equal(stored.get('dsh-workspace-running-indicator.enabled'), 'false')
+    // 再通过通用设置行打开，插件页读取到同一个值
+    generalControl.props.onChange(true)
+    assert.equal(face.getEnabled(), true)
+    assert.equal(stored.get('dsh-workspace-running-indicator.enabled'), 'true')
+  } finally {
+    if (previousStorage === undefined) delete globalThis.localStorage
+    else globalThis.localStorage = previousStorage
     globalThis.document = previousDocument
   }
 })

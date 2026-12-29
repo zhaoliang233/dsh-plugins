@@ -1631,6 +1631,14 @@ window.__ModuleLoader__.load({
       }))
     }
 
+    /** 插件页「设置」标签里的同一开关：只在打开本插件详情时渲染。 */
+    function StickyUserBubblePluginSettings(props) {
+      const subject = props?.subject
+      if (subject === null || typeof subject !== 'object' || subject.kind !== 'bundle') return null
+      if (subject.pkg === null || typeof subject.pkg !== 'object' || subject.pkg.name !== PLUGIN_ID) return null
+      return React.createElement(StickyUserBubbleRow, props)
+    }
+
     function createStickyUserBubbleOverlay(sessions, uiConversation) {
       return function StickyUserBubbleOverlay({ useSessions, getEnabled = ALWAYS_ENABLED, subscribeEnabled = ALWAYS_SUBSCRIBE }) {
         const enabled = React.useSyncExternalStore(subscribeEnabled, getEnabled, getEnabled)
@@ -1752,6 +1760,20 @@ window.__ModuleLoader__.load({
         },
         StickyUserBubbleRow
       ))
+      ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register(
+        {
+          name: 'plugins.bundle.settings',
+          id: `${PLUGIN_ID}/preference`,
+          order: 10,
+          locale: LOCALE_NS,
+          inject: () => ({
+            getEnabled: preference.get,
+            subscribeEnabled: preference.subscribe,
+            setEnabled: preference.set
+          })
+        },
+        StickyUserBubblePluginSettings
+      ))
     }
 
     exports.inject = inject
@@ -1769,6 +1791,7 @@ window.__ModuleLoader__.load({
       ROW_ORDER,
       STORAGE_KEY,
       STYLE_TAG_ID,
+      StickyUserBubblePluginSettings,
       createPreferenceStore,
       createStickyUserBubbleOverlay,
       parseStoredEnabled,

@@ -604,7 +604,7 @@ function mountSticky(dom, text = 'hello from the user', options = {}) {
 }
 
 test('registers the shell overlay and a General-settings switch row', () => {
-  const React = { createElement() {} }
+  const React = { createElement: (type, props, ...children) => ({ type, props, children }) }
   const registrations = []
   const slots = {
     inject(name, callback) {
@@ -653,6 +653,17 @@ test('registers the shell overlay and a General-settings switch row', () => {
   assert.equal(locale.registered.length, 1)
   assert.equal(locale.registered[0].namespace, 'dsh-sticky-user-bubble')
   assert.equal(locale.registered[0].dictionaries.zh['row.title'], '吸顶用户气泡')
+
+  const pluginSettings = registrations.find((record) => record.options?.name === 'plugins.bundle.settings')
+  assert.equal(pluginSettings.options.id, 'dsh-sticky-user-bubble/preference')
+  assert.equal(pluginSettings.options.locale, 'dsh-sticky-user-bubble')
+  const pluginFace = pluginSettings.options.inject()
+  assert.equal(pluginFace.getEnabled(), true)
+  assert.equal(typeof pluginFace.setEnabled, 'function')
+  assert.equal(pluginSettings.entry({ subject: { kind: 'bundle', pkg: { name: 'other-plugin' } }, ...pluginFace, t: (key) => key }), null)
+  const pluginElement = pluginSettings.entry({ subject: { kind: 'bundle', pkg: { name: 'dsh-sticky-user-bubble' } }, ...pluginFace, t: (key) => key })
+  assert.equal(typeof pluginElement.type, 'function')
+  assert.equal(pluginElement.type.name, 'StickyUserBubbleRow')
 })
 
 test('persists the preference locally and only an explicit off value disables pinning', () => {

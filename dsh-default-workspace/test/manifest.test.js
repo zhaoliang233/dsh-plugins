@@ -22,7 +22,8 @@ test('declares publishable bundle and client metadata', () => {
       '@deepseek-ai/dsh-api-workspace-controller',
       '@deepseek-ai/dsh-client-ui-sidebar',
       '@deepseek-ai/dsh-client-ui-workspace',
-      '@deepseek-ai/dsh-client-ui-primitives'
+      '@deepseek-ai/dsh-client-ui-primitives',
+      '@deepseek-ai/dsh-client-ui-plugin-manager'
     ]
   })
   assert.deepEqual(manifest.dshCompatibility, {

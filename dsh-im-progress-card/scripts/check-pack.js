@@ -15,7 +15,10 @@ const parsed = JSON.parse(output)
 const [pack] = Array.isArray(parsed) ? parsed : Object.values(parsed)
 const actualFiles = pack.files.map((entry) => entry.path).sort()
 const expectedFiles = [
+  'docs/DETAIL.md',
+  'docs/DETAIL.zh.md',
   'CHANGELOG.md',
+  'client.js',
   'LICENSE',
   'README.md',
   'cordis.patch.yml',

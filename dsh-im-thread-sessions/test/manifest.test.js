@@ -26,12 +26,16 @@ test('manifest declares a publishable Host-only bundle', () => {
   assert.equal(manifest.main, 'lib/index.js')
   assert.equal(manifest.exports['.'], './lib/index.js')
   assert.equal(manifest.exports['./cordis.patch.yml'], './cordis.patch.yml')
+  assert.equal(manifest.exports['./client'], './client.js')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-  assert.equal(manifest.dsh.client, undefined)
+  assert.deepEqual(manifest.dsh.client, {
+    platform: 'web',
+    inject: ['@deepseek-ai/dsh-client-ui-plugin-manager']
+  })
   assert.equal(manifest.repository.url, 'git+https://github.com/zhaoliang233/dsh-plugins.git')
   assert.equal(manifest.repository.directory, 'dsh-im-thread-sessions')
   assert.equal(manifest.scripts.prepublishOnly, 'npm run publish:check')
-  for (const entry of ['lib', 'cordis.patch.yml', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
+  for (const entry of ['lib', 'client.js', 'cordis.patch.yml', 'README.md', 'CHANGELOG.md', 'LICENSE']) {
     assert.ok(manifest.files.includes(entry), `${entry} is not in files`)
   }
   assert.deepEqual(manifest.dshCompatibility, {

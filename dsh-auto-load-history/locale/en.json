@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Auto-load session history",
+    "description": "Loads all session history automatically when a session opens, so the Load earlier button no longer lingers. Pauses while you scroll away and keeps your reading position; can be turned off in Settings > General.",
+    "detail": "docs/DETAIL.md"
+  }
+}
